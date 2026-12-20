@@ -21,6 +21,30 @@ tests:
         2
 ```
 
+## Vision
+
+clispec spécifie le comportement observable d'**un seul CLI**. Ce n'est pas un
+outil de tests d'intégration : pour enchaîner plusieurs programmes, interroger
+un serveur ou une base de données, des outils comme
+[venom](https://github.com/ovh/venom) existent déjà.
+
+**Un test isole une exécution du CLI.** Toutes ses frontières sont bouchonnées
+dans `given` (arguments, stdin, fichiers, environnement), et seules ses sorties
+sont observées dans `then` (code retour, stdout, stderr, fichiers).
+
+Il en découle trois principes :
+
+- **Un test, une exécution.** Il n'y a pas d'étapes. Un enchaînement se teste
+  étape par étape : l'état que produit la première (un fichier de cache, par
+  exemple) est l'état initial de la seconde, déclaré dans son `given`.
+- **`when` lance le CLI testé, et rien d'autre** : ni shell, ni pipe, ni script.
+  La v0.1 ne l'impose pas encore.
+- **La spec décrit ce qu'il faut construire.** Un humain ou un agent doit pouvoir
+  implémenter le CLI à partir de ses specs seules.
+
+Toute évolution de clispec passe ce test : **est-ce qu'elle décrit le
+comportement du CLI testé, lors d'une exécution ?**
+
 ## Utilisation
 
 ```sh
