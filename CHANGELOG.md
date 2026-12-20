@@ -7,6 +7,17 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/adrienaury/clispec/compare/v0.1.0...v0.2.0) - 2026-12-20
+
+### Added
+
+- *(runner)* Ajouter clispec fill ([#4](https://github.com/adrienaury/clispec/pull/4))
+- *(dsl)* [**breaking**] `when` ne contient que les arguments du CLI testé (`when: [--seed, "1"]`) ; le CLI est désigné par `--cli`, qui remplace `--bin` ([#7](https://github.com/adrienaury/clispec/pull/7))
+
+### Security
+
+- *(runner)* Le CLI testé ne reçoit plus aucune variable de l'hôte (`PATH` compris), seulement celles de `given.env`, et un lien de `then.files` qui sort du répertoire du test n'est plus lu ([#7](https://github.com/adrienaury/clispec/pull/7))
+
 ## [0.1.0](https://github.com/adrienaury/clispec/releases/tag/v0.1.0) - 2026-12-20
 
 ### Added
