@@ -1,0 +1,29 @@
+name: Lecture d'un fichier
+description: Un argument qui n'est pas une option désigne le fichier à lire.
+tests:
+  - name: compte les lignes d'un fichier
+    given:
+      files:
+        in.txt: "un\ndeux\ntrois\n"
+    when: [-l, in.txt]
+    then:
+      exit: 0
+      stdout: "3\n"
+      stderr: ""
+
+  - name: -c sur un fichier compte les caractères
+    given:
+      files:
+        in.txt: "été\n"
+    when: [-c, in.txt]
+    then:
+      exit: 0
+      stdout: "4\n"
+      stderr: ""
+
+  - name: un fichier absent est une erreur
+    when: [absent.txt]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: "wcl: absent.txt: fichier introuvable\n"

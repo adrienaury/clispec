@@ -8,7 +8,7 @@
 | `schema/` | JSON Schema du format `*.clispec.yaml` | `schema` |
 | `examples/` | specs d'exemple | `examples` |
 | `runner/` | runner en Rust et ses specs | `runner` |
-| `skills/` (à venir) | skills pour agents de code | `skills` |
+| `skills/` | skill pour agents de code (plugin Claude Code : `.claude-plugin/`) | `skills` |
 | `editor/` (à venir) | éditeur web statique | `editor` |
 
 ## Environnement
@@ -84,7 +84,8 @@ Portées : `dsl`, `schema`, `runner`, `skills`, `editor`, `examples`, ainsi que
 
 Une évolution du DSL (nouveau mot-clé, changement de sens) est une
 fonctionnalité, pas de la documentation : `feat(dsl): …`, même si elle ne
-modifie que `docs/` et `schema/`.
+modifie que `docs/` et `schema/`. Elle met aussi à jour la référence de la skill
+(`skills/clispec/references/dsl.md`), que lisent les agents.
 
 Cas particuliers :
 

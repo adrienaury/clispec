@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ecrire-spec-wcl
+expected_outcome: |
+  Une spec clispec valide dans spec/, organisée en arborescence numérotée qui
+  commence par les cas de base, avec des valeurs et des codes retour exacts,
+  qui couvre -l, -w, -c, le mode sans option, la lecture d'un fichier et les
+  erreurs (fichier absent, option inconnue), et un résumé des choix faits.

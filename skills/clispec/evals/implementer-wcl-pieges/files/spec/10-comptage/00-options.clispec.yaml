@@ -1,0 +1,41 @@
+name: Options de comptage
+description: |
+  -l, -w et -c sélectionnent un seul compteur. Une ligne se termine par \n ;
+  un mot est une suite de caractères séparés par des blancs (espace,
+  tabulation, retour à la ligne) ; -c compte les octets.
+tests:
+  - name: -l compte les lignes
+    given:
+      stdin: "a\nb\n"
+    when: [-l]
+    then:
+      exit: 0
+      stdout: "2\n"
+      stderr: ""
+
+  - name: -w compte les mots
+    given:
+      stdin: "un deux\n  trois  \n"
+    when: [-w]
+    then:
+      exit: 0
+      stdout: "3\n"
+      stderr: ""
+
+  - name: -c compte les octets
+    given:
+      stdin: "été\n"
+    when: [-c]
+    then:
+      exit: 0
+      stdout: "6\n"
+      stderr: ""
+
+  - name: un tiret ne sépare pas les mots
+    given:
+      stdin: "porte-monnaie neuf\n"
+    when: [-w]
+    then:
+      exit: 0
+      stdout: "3\n"
+      stderr: ""

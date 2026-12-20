@@ -90,6 +90,24 @@ spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
 Les binaires (Linux x86_64 et aarch64, Windows) sont publiés dans les
 [releases GitHub](https://github.com/adrienaury/clispec/releases).
 
+## Skill pour agents de code
+
+Le dépôt est aussi un plugin Claude Code. Sa skill `clispec` apprend aux agents
+à écrire une spec, à la relire et à implémenter un CLI en TDD à partir de ses
+specs (boucle `clispec next`), sans jamais modifier la spec pour faire passer un
+test.
+
+```
+/plugin install clispec --marketplace adrienaury/clispec
+```
+
+Avec une version de Claude Code antérieure à 2.1.275 :
+`/plugin marketplace add adrienaury/clispec`, puis `/plugin install clispec@clispec`.
+
+La skill est dans [skills/clispec/](skills/clispec/) : `SKILL.md`, et une
+référence par parcours (`references/`). Elle suit le format standard des skills
+(un `SKILL.md` avec son en-tête) et peut aussi servir à d'autres agents.
+
 ## Contenu du dépôt
 
 | Dossier | Contenu |
@@ -97,6 +115,7 @@ Les binaires (Linux x86_64 et aarch64, Windows) sont publiés dans les
 | `docs/` | conception du DSL ([schema-design.md](docs/schema-design.md)) |
 | `schema/` | JSON Schema du format `*.clispec.yaml` |
 | `runner/` | runner en Rust, et ses propres specs (`runner/tests/specs/`) |
+| `skills/` | skill pour agents de code (plugin Claude Code, `.claude-plugin/`) |
 | `examples/` | specs d'exemple (PIMO) |
 
 Les conventions de commit, de version et de release sont dans
@@ -107,7 +126,7 @@ Les conventions de commit, de version et de release sont dans
 
 1. DSL et JSON Schema
 2. Runner en Rust : `validate`, `run`, `next`, `fill` (fait) ; rapport JUnit et action GitHub (à venir)
-3. Skills pour agents de code : partir de la spec, implémenter en TDD
+3. Skill pour agents de code : écrire, relire, implémenter en TDD (en cours)
 4. Éditeur web statique (GitHub Pages), persistance dans un dépôt GitHub via jeton
 
 ## Licence
