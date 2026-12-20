@@ -78,10 +78,47 @@ jobs:
           command: check
           arguments: --all-features
 
+  # L'action GitHub du dépôt (action.yml), lancée deux fois : avec le binaire
+  # compilé ici (rapport JUnit compris), puis avec une release téléchargée
+  # (téléchargement, empreinte et extraction).
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            exe: ""
+          - os: windows-latest
+            exe: ".exe"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked --bins
+      - name: Action avec le binaire compilé
+        uses: ./
+        with:
+          binary: target/debug/clispec${{ matrix.exe }}
+          cli: target/debug/cli-factice${{ matrix.exe }}
+          specs: .github/action-test
+          junit: rapport.xml
+          runs: "2"
+      - name: Le rapport JUnit existe
+        shell: bash
+        run: grep -q '<testsuites name="clispec" tests="2" failures="0"' rapport.xml
+      - name: Action avec une release téléchargée
+        uses: ./
+        with:
+          version: v0.2.0
+          cli: target/debug/cli-factice${{ matrix.exe }}
+          specs: .github/action-test
+
   # Check unique à déclarer comme requis dans la protection de main.
   ci:
     if: always()
-    needs: [fmt, clippy, test, msrv, deny]
+    needs: [fmt, clippy, test, msrv, deny, action]
     runs-on: ubuntu-latest
     steps:
       - name: Tous les jobs sont verts

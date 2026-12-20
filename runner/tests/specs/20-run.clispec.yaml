@@ -261,3 +261,36 @@ tests:
     then:
       exit: 2
       stderr: { contains: "--runs" }
+
+  - name: --junit écrit un rapport JUnit XML
+    given:
+      files:
+        a.clispec.yaml: |
+          name: Rapport
+          tests:
+            - name: réussi
+              when: [--stdout, ok]
+              then:
+                stdout: ok
+            - name: échoue & le dit
+              when: [--exit, "3"]
+              then:
+                exit: 0
+            - name: à remplir
+              then:
+                stdout:
+    when: [run, --cli, __CLI_FACTICE__, --junit, rapport.xml]
+    then:
+      exit: 1
+      files:
+        rapport.xml:
+          regex: '(?s)^<\?xml version="1.0" encoding="UTF-8"\?>\n<testsuites name="clispec" tests="3" failures="1" errors="0" skipped="1" time="[0-9.]+">\n  <testsuite name="Rapport" file="a.clispec.yaml" .*<testcase name="réussi" [^>]*/>.*<testcase name="échoue &amp; le dit" .*<failure message="exit : attendu 0, obtenu 3">.*<skipped message="stdout à remplir"/>.*</testsuites>\n$'
+
+  - name: un rapport JUnit impossible à écrire est une erreur
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+    when: [run, --cli, __CLI_FACTICE__, --junit, dossier-absent/rapport.xml]
+    then:
+      exit: 2
+      stderr: { regex: '^erreur : --junit dossier-absent/rapport.xml : ' }

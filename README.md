@@ -55,6 +55,7 @@ clispec run spec/ --cli target/debug/wcl       # exécute tous les tests, dans l
 clispec next spec/ --cli target/debug/wcl      # affiche seulement le prochain test à faire passer
 clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus laissés vides
 clispec run spec/ --cli target/debug/wcl --runs 10   # relance chaque test 10 fois
+clispec run spec/ --cli target/debug/wcl --junit rapport.xml   # rapport JUnit pour la CI
 ```
 
 `--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
@@ -90,6 +91,30 @@ spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
 Les binaires (Linux x86_64 et aarch64, Windows) sont publiés dans les
 [releases GitHub](https://github.com/adrienaury/clispec/releases).
 
+## Intégration continue
+
+`clispec run --junit rapport.xml` écrit aussi un rapport JUnit XML (une spec par
+`testsuite`, un test par `testcase`, les attendus à remplir en `skipped`), que
+GitHub, GitLab ou Jenkins savent afficher.
+
+Sur GitHub Actions, l'action du dépôt télécharge le binaire de clispec, vérifie
+son empreinte et lance les specs :
+
+```yaml
+- run: cargo build --release
+- uses: adrienaury/clispec@v0.2.1
+  with:
+    cli: target/release/wcl     # CLI testé
+    specs: spec                 # fichiers ou dossiers de specs (défaut : spec)
+    junit: rapport-clispec.xml  # facultatif
+    runs: "3"                   # facultatif : détecte les tests instables
+```
+
+L'action télécharge la version de clispec qui correspond à son tag
+(`@v0.2.1` → clispec v0.2.1), ou celle de l'entrée `version`. Elle fonctionne
+sur les runners Linux (x86_64, ARM64) et Windows (x86_64). Le job échoue si un
+test échoue.
+
 ## Skill pour agents de code
 
 Le dépôt est aussi un plugin Claude Code. Sa skill `clispec` apprend aux agents
@@ -116,6 +141,7 @@ référence par parcours (`references/`). Elle suit le format standard des skill
 | `schema/` | JSON Schema du format `*.clispec.yaml` |
 | `runner/` | runner en Rust, et ses propres specs (`runner/tests/specs/`) |
 | `skills/` | skill pour agents de code (plugin Claude Code, `.claude-plugin/`) |
+| `action.yml` | action GitHub (testée par le job `action` de la CI, avec `.github/action-test/`) |
 | `examples/` | specs d'exemple (PIMO) |
 
 Les conventions de commit, de version et de release sont dans
@@ -125,8 +151,8 @@ Les conventions de commit, de version et de release sont dans
 ## Feuille de route
 
 1. DSL et JSON Schema
-2. Runner en Rust : `validate`, `run`, `next`, `fill` (fait) ; rapport JUnit et action GitHub (à venir)
-3. Skill pour agents de code : écrire, relire, implémenter en TDD (en cours)
+2. Runner en Rust : `validate`, `run`, `next`, `fill`, `--runs`, rapport JUnit, action GitHub
+3. Skill pour agents de code : écrire, relire, implémenter en TDD
 4. Éditeur web statique (GitHub Pages), persistance dans un dépôt GitHub via jeton
 
 ## Licence

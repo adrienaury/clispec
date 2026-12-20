@@ -6,6 +6,7 @@ use crate::exec::{FileState, Outcome};
 use crate::spec::{Text, Then};
 
 /// Résultat d'un test.
+#[derive(Clone)]
 pub enum Verdict {
     /// Tous les attendus sont respectés.
     Pass,

@@ -3,6 +3,7 @@
 mod check;
 mod exec;
 mod fill;
+mod junit;
 mod spec;
 
 use std::io::IsTerminal;
@@ -39,11 +40,20 @@ enum Command {
         paths: Vec<PathBuf>,
     },
     /// Exécute tous les tests, dans l'ordre des chemins.
-    Run(RunArgs),
+    Run(RunCommand),
     /// Affiche uniquement le premier test en échec : la prochaine chose à implémenter.
     Next(RunArgs),
     /// Écrit dans les specs les sorties des attendus `stdout:` ou `stderr:` laissés vides.
     Fill(RunArgs),
+}
+
+#[derive(Args)]
+struct RunCommand {
+    #[command(flatten)]
+    args: RunArgs,
+    /// Écrit aussi un rapport JUnit XML dans ce fichier (pour la CI).
+    #[arg(long, value_name = "FICHIER")]
+    junit: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -68,8 +78,8 @@ fn main() -> ExitCode {
     let style = Style::detect();
     let code = match cli.command {
         Command::Validate { paths } => validate(&paths, &style),
-        Command::Run(args) => run(&args, false, &style),
-        Command::Next(args) => run(&args, true, &style),
+        Command::Run(cmd) => run(&cmd.args, false, cmd.junit.as_deref(), &style),
+        Command::Next(args) => run(&args, true, None, &style),
         Command::Fill(args) => fill(&args, &style),
     };
     ExitCode::from(code)
@@ -108,7 +118,7 @@ fn prepare(args: &RunArgs, style: &Style) -> Result<(Vec<(PathBuf, Spec)>, exec:
     Ok((specs, options))
 }
 
-fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
+fn run(args: &RunArgs, stop_at_first: bool, junit: Option<&Path>, style: &Style) -> u8 {
     let (specs, options) = match prepare(args, style) {
         Ok(prepared) => prepared,
         Err(code) => return code,
@@ -117,12 +127,23 @@ fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
     let runs = args.runs.unwrap_or(1);
     let total: usize = specs.iter().map(|(_, spec)| spec.tests.len()).sum();
     let mut counts = Counts::default();
+    let mut suites = Vec::new();
     for (path, spec) in &specs {
         if !stop_at_first {
             println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
         }
+        let mut cases = Vec::new();
         for test in &spec.tests {
-            match judge(test, &options, runs) {
+            let start = std::time::Instant::now();
+            let verdict = judge(test, &options, runs);
+            if junit.is_some() {
+                cases.push(junit::Case {
+                    name: test.name.clone(),
+                    seconds: start.elapsed().as_secs_f64(),
+                    verdict: verdict.clone(),
+                });
+            }
+            match verdict {
                 Verdict::Pass => {
                     counts.passed += 1;
                     if !stop_at_first {
@@ -166,6 +187,17 @@ fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
                 }
             }
         }
+        suites.push(junit::Suite {
+            name: spec.name.clone(),
+            file: path.display().to_string().replace('\\', "/"),
+            cases,
+        });
+    }
+
+    if let Some(path) = junit
+        && let Err(e) = junit::write(path, &suites)
+    {
+        return error(&format!("--junit {} : {e}", path.display()));
     }
 
     if stop_at_first {
