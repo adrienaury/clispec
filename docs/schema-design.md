@@ -4,6 +4,11 @@
 
 Un test, c'est un **état initial**, une **commande** et des **attendus**. Rien de plus.
 
+Une suite de specs décrit **un seul CLI**, et chaque test en isole **une
+exécution** : toutes les frontières du CLI sont bouchonnées dans `given`, ses
+sorties observées dans `then`. La vision complète est dans le
+[README](../README.md#vision).
+
 ```yaml
 name: wcl
 tests:
@@ -49,8 +54,9 @@ tests:
 4. Dans `then.files`, `null` signifie « ce fichier ne doit pas exister ».
 5. Chaque test s'exécute dans un répertoire temporaire vide, avec un
    environnement vide en dehors de `PATH` et de ce que déclare `env`.
-6. `when` est découpé comme en shell mais exécuté sans shell. Pour un pipe,
-   on écrit explicitement `sh -c '…'`.
+6. `when` est découpé comme en shell mais exécuté sans shell : pas de pipe,
+   de redirection ni d'expansion de variables. Il lance le CLI testé, rien
+   d'autre.
 7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
    (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
 8. `regex` cherche une correspondance n'importe où dans la sortie : on ancre
@@ -140,4 +146,16 @@ Tant qu'un attendu n'est pas rempli, `clispec run` signale le test comme
 
 - Les sorties non déterministes (sans graine) : on ne les teste pas, ou
   seulement avec `regex`.
-- Les scénarios en plusieurs étapes et les processus serveur.
+- Les processus serveur et les échanges réseau. S'ils entrent un jour dans le
+  périmètre, ce sera comme une frontière bouchonnée de façon déclarative dans
+  `given` (un faux serveur qui répond X), jamais comme un script.
+
+## Exclu par principe
+
+- **Les scénarios en plusieurs étapes.** Un test isole une exécution : chaque
+  étape se teste séparément, l'état produit par l'une étant déclaré dans le
+  `given` de la suivante.
+- **Le shell, les pipes et les scripts dans `when`**, qui décrivent un pipeline
+  et non le CLI testé (pas encore imposé par la v0.1).
+- **Les autres programmes que le CLI testé**, et plus largement tout ce qui
+  relève des tests d'intégration.
