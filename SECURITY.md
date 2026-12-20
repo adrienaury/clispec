@@ -14,9 +14,11 @@ possible, un moyen de le reproduire (une spec `*.clispec.yaml` minimale).
 
 ## Ce qui est une vulnérabilité
 
-`clispec run` exécute les commandes écrites dans les specs : **lancer une spec,
-c'est lancer ses commandes**. N'exécutez que des specs dont vous avez relu le
-contenu, comme vous le feriez pour un script. Ce fonctionnement normal n'est pas
+`clispec run`, `next` et `fill` lancent le CLI désigné par `--cli`, avec les
+arguments, l'entrée, les fichiers et l'environnement que décrivent les specs.
+Une spec ne peut lancer aucun autre programme. En revanche, le CLI testé fait
+ce que ces entrées lui demandent : ne testez avec des specs inconnues qu'un
+CLI dont vous connaissez le comportement. Ce fonctionnement normal n'est pas
 une vulnérabilité.
 
 Sont en revanche considérés comme des vulnérabilités :
@@ -27,4 +29,5 @@ Sont en revanche considérés comme des vulnérabilités :
   qu'elle ne figure ni parmi les variables héritées (`PATH`, et sous Windows
   les variables système) ni dans `given.env` ;
 - un répertoire temporaire de test laissé sur le disque après l'exécution ;
+- un programme autre que le CLI désigné par `--cli` lancé à partir d'une spec ;
 - une commande exécutée par `clispec validate`, qui ne doit jamais rien lancer.

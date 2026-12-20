@@ -11,12 +11,12 @@ tests:
           name: a
           tests:
             - name: chemin absent
-              when: clispec validate absent
+              when: [validate, absent]
               then:
                 exit: 2
                 stdout: ~
                 stderr:   # à remplir
-    when: clispec fill
+    when: [fill, --cli, clispec]
     then:
       exit: 0
       stdout: |
@@ -31,7 +31,7 @@ tests:
           name: a
           tests:
             - name: chemin absent
-              when: clispec validate absent
+              when: [validate, absent]
               then:
                 exit: 2
                 stdout: ""
@@ -45,11 +45,11 @@ tests:
           name: a
           tests:
             - name: t
-              when: clispec validate absent
+              when: [validate, absent]
               then:
                 exit: 0
                 stderr:
-    when: clispec fill
+    when: [fill, --cli, clispec]
     then:
       exit: 1
       stdout: { contains: "le test échoue déjà, rien n'est rempli" }
@@ -63,8 +63,8 @@ tests:
           name: a
           tests:
             - name: t
-              when: clispec --version
-    when: clispec fill
+              when: [--version]
+    when: [fill, --cli, clispec]
     then:
       exit: 0
       stdout: |
@@ -73,8 +73,8 @@ tests:
   - name: au moins une exécution par test
     given:
       files:
-        a.clispec.yaml: "name: a\ntests:\n  - name: t\n    when: clispec\n"
-    when: clispec fill --runs 0
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+    when: [fill, --cli, clispec, --runs, "0"]
     then:
       exit: 2
       stderr: { contains: "--runs" }

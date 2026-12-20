@@ -20,8 +20,8 @@ const INHERITED: &[&str] = &["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC
 
 /// Réglages d'exécution communs à tous les tests.
 pub struct Options {
-    /// Binaires à utiliser à la place de ceux du PATH, par nom de commande.
-    pub bins: BTreeMap<String, PathBuf>,
+    /// Chemin absolu du CLI testé.
+    pub cli: PathBuf,
     /// Délai maximal d'une exécution.
     pub timeout: Duration,
 }
@@ -47,17 +47,9 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
         std::fs::write(&path, content).map_err(|e| format!("given.files.{name} : {e}"))?;
     }
 
-    let argv = shlex::split(&test.when).unwrap_or_default();
-    let (program, args) = argv.split_first().ok_or("commande vide")?;
-    let program = options
-        .bins
-        .get(program.strip_suffix(".exe").unwrap_or(program))
-        .cloned()
-        .unwrap_or_else(|| PathBuf::from(program));
-
-    let mut command = Command::new(&program);
+    let mut command = Command::new(&options.cli);
     command
-        .args(args)
+        .args(&test.when)
         .current_dir(dir.path())
         .env_clear()
         .stdin(Stdio::piped())
@@ -74,7 +66,7 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
 
     let mut child = command
         .spawn()
-        .map_err(|e| format!("impossible de lancer « {} » : {e}", program.display()))?;
+        .map_err(|e| format!("impossible de lancer « {} » : {e}", options.cli.display()))?;
 
     let stdin = test.given.stdin.clone().unwrap_or_default().into_bytes();
     let mut pipe = child.stdin.take().expect("stdin redirigé");

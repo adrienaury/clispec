@@ -33,7 +33,8 @@ fn check(command: &mut Command) {
 
 #[test]
 fn own_specs() {
-    check(clispec().args(["run", "runner/tests/specs"]));
+    // Le CLI testé par ces specs est clispec lui-même, trouvé dans le PATH.
+    check(clispec().args(["run", "runner/tests/specs", "--cli", "clispec"]));
 }
 
 #[test]

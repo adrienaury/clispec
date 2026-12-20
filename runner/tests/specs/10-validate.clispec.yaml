@@ -8,8 +8,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: echo
-    when: clispec validate
+    when: [validate]
     then:
       exit: 0
       stdout: |
@@ -22,9 +21,8 @@ tests:
           name: a
           tests:
             - name: t
-              when: echo
               expect: {}
-    when: clispec validate a.clispec.yaml
+    when: [validate, a.clispec.yaml]
     then:
       exit: 1
       stdout: ""
@@ -33,11 +31,11 @@ tests:
   - name: les fichiers sont cherchés dans les sous-dossiers, sauf les dossiers cachés
     given:
       files:
-        spec/10-x/a.clispec.yaml: "name: a\ntests:\n  - name: t\n    when: echo\n"
-        spec/00-y.clispec.yaml: "name: b\ntests:\n  - name: t\n    when: echo\n"
+        spec/10-x/a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+        spec/00-y.clispec.yaml: "name: b\ntests:\n  - name: t\n"
         spec/.cache/c.clispec.yaml: "invalide"
         spec/notes.yaml: "invalide"
-    when: clispec validate spec
+    when: [validate, spec]
     then:
       exit: 0
       stdout: |
@@ -46,16 +44,16 @@ tests:
   - name: yes et on restent des textes (YAML 1.2)
     given:
       files:
-        a.clispec.yaml: "name: yes\ntests:\n  - name: on\n    when: echo\n"
-    when: clispec validate a.clispec.yaml
+        a.clispec.yaml: "name: yes\ntests:\n  - name: on\n"
+    when: [validate, a.clispec.yaml]
     then:
       exit: 0
 
   - name: une clé en double est refusée
     given:
       files:
-        a.clispec.yaml: "name: a\nname: b\ntests:\n  - name: t\n    when: echo\n"
-    when: clispec validate a.clispec.yaml
+        a.clispec.yaml: "name: a\nname: b\ntests:\n  - name: t\n"
+    when: [validate, a.clispec.yaml]
     then:
       exit: 1
       stderr: { contains: "YAML invalide" }

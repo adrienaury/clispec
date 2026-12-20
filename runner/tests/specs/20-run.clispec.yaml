@@ -10,12 +10,12 @@ tests:
           name: a
           tests:
             - name: version
-              when: clispec --version
+              when: [--version]
               then:
                 exit: 0
                 stdout: { contains: clispec }
                 stderr: ""
-    when: clispec run
+    when: [run, --cli, clispec]
     then:
       exit: 0
       stdout: { contains: "1 réussi(s), 0 échoué(s), 0 à remplir, sur 1" }
@@ -27,10 +27,10 @@ tests:
           name: a
           tests:
             - name: version
-              when: clispec --version
+              when: [--version]
               then:
                 stdout: "autre chose\n"
-    when: clispec run
+    when: [run, --cli, clispec]
     then:
       exit: 1
       stdout:
@@ -43,10 +43,9 @@ tests:
           name: a
           tests:
             - name: t
-              when: clispec
               then:
                 exit: 0
-    when: clispec run
+    when: [run, --cli, clispec]
     then:
       exit: 1
       stdout: { contains: "exit : attendu 0, obtenu 2" }
@@ -58,10 +57,10 @@ tests:
           name: a
           tests:
             - name: t
-              when: clispec --version
+              when: [--version]
               then:
                 stdout:
-    when: clispec run
+    when: [run, --cli, clispec]
     then:
       exit: 0
       stdout: { contains: "0 échoué(s), 1 à remplir" }
@@ -78,51 +77,80 @@ tests:
                   in/a.txt: "x\n"
                 env:
                   NO_COLOR: 1
-              when: clispec --version
+              when: [--version]
               then:
                 files:
                   in/a.txt: "x\n"
                   absent.txt:
-    when: clispec run
+    when: [run, --cli, clispec]
     then:
       exit: 0
       stdout: { contains: "1 réussi(s)" }
-
-  - name: une commande introuvable fait échouer le test
-    given:
-      files:
-        a.clispec.yaml: |
-          name: a
-          tests:
-            - name: t
-              when: commande-qui-n-existe-pas
-    when: clispec run
-    then:
-      exit: 1
-      stdout: { contains: "impossible de lancer « commande-qui-n-existe-pas »" }
 
   - name: une spec invalide empêche toute exécution
     given:
       files:
         a.clispec.yaml: "name: a\ntests: []\n"
-    when: clispec run
+    when: [run, --cli, clispec]
     then:
       exit: 2
       stdout: ""
       stderr: { contains: "aucun test exécuté" }
 
-  - name: --bin remplace la commande du même nom
+  - name: --cli désigne le CLI testé, et les rapports affichent sa commande
     given:
       files:
         a.clispec.yaml: |
           name: a
           tests:
             - name: t
-              when: autre --version
+              when: [validate, "un fichier"]
               then:
                 exit: 0
-    when: clispec run a.clispec.yaml --bin autre
+    when: [run, --cli, clispec]
+    then:
+      exit: 1
+      stdout: { contains: "$ clispec validate 'un fichier'" }
+
+  - name: un nom seul est cherché dans le PATH
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+    when: [run, --cli, cli-qui-n-existe-pas]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        erreur : --cli cli-qui-n-existe-pas : introuvable dans le PATH
+
+  - name: un chemin doit désigner un fichier existant
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+    when: [run, --cli, ./absent]
     then:
       exit: 2
       stderr: |
-        erreur : --bin autre : fichier introuvable
+        erreur : --cli ./absent : fichier introuvable
+
+  - name: --cli est obligatoire pour exécuter
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+    when: [run]
+    then:
+      exit: 2
+      stderr: { contains: "--cli" }
+
+  - name: l'ancienne forme de when est refusée
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: sh -c 'echo ok'
+    when: [run, --cli, clispec]
+    then:
+      exit: 2
+      stderr: { contains: "/tests/0/when" }

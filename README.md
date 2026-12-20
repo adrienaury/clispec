@@ -14,7 +14,7 @@ tests:
       stdin: |
         a
         b
-    when: wcl -l
+    when: [-l]
     then:
       exit: 0
       stdout: |
@@ -37,8 +37,9 @@ Il en découle trois principes :
 - **Un test, une exécution.** Il n'y a pas d'étapes. Un enchaînement se teste
   étape par étape : l'état que produit la première (un fichier de cache, par
   exemple) est l'état initial de la seconde, déclaré dans son `given`.
-- **`when` lance le CLI testé, et rien d'autre** : ni shell, ni pipe, ni script.
-  La v0.1 ne l'impose pas encore.
+- **Un test ne lance que le CLI testé.** `when` ne contient que ses arguments :
+  ni nom de programme, ni shell, ni pipe, ni script. Le CLI est désigné au
+  lancement, avec `--cli`.
 - **La spec décrit ce qu'il faut construire.** Un humain ou un agent doit pouvoir
   implémenter le CLI à partir de ses specs seules.
 
@@ -48,12 +49,15 @@ comportement du CLI testé, lors d'une exécution ?**
 ## Utilisation
 
 ```sh
-clispec validate spec/                     # vérifie le format des fichiers
-clispec run spec/                          # exécute tous les tests, dans l'ordre des chemins
-clispec run spec/ --bin target/debug/wcl   # teste un binaire précis plutôt que celui du PATH
-clispec next spec/                         # affiche seulement le prochain test à faire passer
-clispec fill spec/                         # écrit les sorties des attendus laissés vides
+clispec validate spec/                         # vérifie le format des fichiers
+clispec run spec/ --cli target/debug/wcl       # exécute tous les tests, dans l'ordre des chemins
+clispec next spec/ --cli target/debug/wcl      # affiche seulement le prochain test à faire passer
+clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus laissés vides
 ```
+
+`--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
+seul, cherché dans le `PATH` (`wcl`). Chaque test le lance avec les arguments
+de son `when`, sans shell.
 
 Les fichiers `*.clispec.yaml` sont cherchés récursivement et exécutés dans
 l'ordre alphabétique de leurs chemins : un préfixe numérique (`00-`, `10-`…)

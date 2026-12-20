@@ -18,12 +18,16 @@
   "$defs": {
     "test": {
       "type": "object",
-      "required": ["name", "when"],
+      "required": ["name"],
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string", "minLength": 1, "description": "Comportement décrit." },
         "given": { "$ref": "#/$defs/given" },
-        "when": { "type": "string", "minLength": 1, "description": "Commande, découpée comme en shell, exécutée sans shell." },
+        "when": {
+          "type": "array",
+          "description": "Arguments passés au CLI testé, un élément par argument. Absent : aucun argument.",
+          "items": { "type": "string" }
+        },
         "then": { "$ref": "#/$defs/then" }
       }
     },

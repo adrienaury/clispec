@@ -17,7 +17,7 @@ tests:
       stdin: |
         a
         b
-    when: wcl -l
+    when: [-l]
     then:
       exit: 0
       stdout: |
@@ -33,7 +33,7 @@ tests:
 | fichier | `tests` | liste des tests, du plus simple au plus complexe |
 | test | `name` | description du comportement |
 | test | `given` | état initial |
-| test | `when` | commande à exécuter |
+| test | `when` | arguments passés au CLI testé (liste ; absent : aucun argument) |
 | test | `then` | attendus |
 | given | `stdin` | entrée standard |
 | given | `files` | fichiers présents avant l'exécution (chemin → contenu) |
@@ -54,9 +54,11 @@ tests:
 4. Dans `then.files`, `null` signifie « ce fichier ne doit pas exister ».
 5. Chaque test s'exécute dans un répertoire temporaire vide, avec un
    environnement vide en dehors de `PATH` et de ce que déclare `env`.
-6. `when` est découpé comme en shell mais exécuté sans shell : pas de pipe,
-   de redirection ni d'expansion de variables. Il lance le CLI testé, rien
-   d'autre.
+6. `when` est la liste des arguments du CLI testé, un élément par argument :
+   `[--seed, "1", -c, masking.yml]`. Le nom du CLI n'y figure pas : il est
+   donné au lancement (`--cli`). Pas de shell, donc ni pipe, ni redirection, ni
+   expansion de variables. Les arguments sont des textes : un nombre s'écrit
+   entre guillemets (`"1"`), sinon la spec est invalide.
 7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
    (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
 8. `regex` cherche une correspondance n'importe où dans la sortie : on ancre
@@ -156,6 +158,7 @@ Tant qu'un attendu n'est pas rempli, `clispec run` signale le test comme
   étape se teste séparément, l'état produit par l'une étant déclaré dans le
   `given` de la suivante.
 - **Le shell, les pipes et les scripts dans `when`**, qui décrivent un pipeline
-  et non le CLI testé (pas encore imposé par la v0.1).
+  et non le CLI testé. `when` ne contient que des arguments : ils sont
+  inexprimables.
 - **Les autres programmes que le CLI testé**, et plus largement tout ce qui
   relève des tests d'intégration.

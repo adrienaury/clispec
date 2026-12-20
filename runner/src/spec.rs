@@ -26,7 +26,9 @@ pub struct Test {
     pub name: String,
     #[serde(default)]
     pub given: Given,
-    pub when: String,
+    /// Arguments passés au CLI testé ; vide si `when` est absent.
+    #[serde(default)]
+    pub when: Vec<String>,
     #[serde(default)]
     pub then: Then,
 }
@@ -128,14 +130,6 @@ fn check(spec: &Spec) -> Vec<String> {
     let mut errors = Vec::new();
     for (i, test) in spec.tests.iter().enumerate() {
         let at = format!("/tests/{i}");
-        match shlex::split(&test.when) {
-            None => errors.push(format!(
-                "{at}/when : guillemets non fermés dans « {} »",
-                test.when
-            )),
-            Some(argv) if argv.is_empty() => errors.push(format!("{at}/when : commande vide")),
-            Some(_) => {}
-        }
         for name in test.given.files.keys() {
             if let Err(e) = relative_path(name) {
                 errors.push(format!("{at}/given/files/{name} : {e}"));
@@ -194,15 +188,17 @@ mod tests {
 
     #[test]
     fn minimal_spec() {
-        let spec = parse("name: x\ntests:\n  - name: t\n    when: echo hi\n").unwrap();
-        assert_eq!(spec.tests[0].when, "echo hi");
+        let spec = parse("name: x\ntests:\n  - name: t\n    when: [-l, \"1\"]\n").unwrap();
+        assert_eq!(spec.tests[0].when, ["-l", "1"]);
+        let spec = parse("name: x\ntests:\n  - name: sans argument\n").unwrap();
+        assert!(spec.tests[0].when.is_empty());
         assert!(spec.tests[0].then.stdout.is_none());
     }
 
     #[test]
     fn null_stdout_is_pending_and_null_file_is_absent() {
         let spec = parse(
-            "name: x\ntests:\n  - name: t\n    when: a\n    then:\n      stdout:\n      files:\n        f.txt:\n",
+            "name: x\ntests:\n  - name: t\n    when: [a]\n    then:\n      stdout:\n      files:\n        f.txt:\n",
         )
         .unwrap();
         let then = &spec.tests[0].then;
@@ -213,7 +209,7 @@ mod tests {
     #[test]
     fn matchers() {
         let spec = parse(
-            "name: x\ntests:\n  - name: t\n    when: a\n    then:\n      stdout: { contains: b }\n      stderr: { regex: '^c' }\n",
+            "name: x\ntests:\n  - name: t\n    when: [a]\n    then:\n      stdout: { contains: b }\n      stderr: { regex: '^c' }\n",
         )
         .unwrap();
         let then = &spec.tests[0].then;
@@ -224,28 +220,30 @@ mod tests {
     #[test]
     fn unknown_keyword_is_rejected() {
         let errors =
-            parse("name: x\ntests:\n  - name: t\n    when: a\n    expect: {}\n").unwrap_err();
+            parse("name: x\ntests:\n  - name: t\n    when: [a]\n    expect: {}\n").unwrap_err();
         assert!(errors[0].starts_with("/tests/0"), "{errors:?}");
     }
 
     #[test]
     fn invalid_regex_and_paths_are_rejected() {
         let errors = parse(
-            "name: x\ntests:\n  - name: t\n    when: a\n    given:\n      files:\n        ../x: a\n    then:\n      stdout: { regex: '(' }\n",
+            "name: x\ntests:\n  - name: t\n    when: [a]\n    given:\n      files:\n        ../x: a\n    then:\n      stdout: { regex: '(' }\n",
         )
         .unwrap_err();
         assert_eq!(errors.len(), 2, "{errors:?}");
     }
 
     #[test]
-    fn unclosed_quote_is_rejected() {
-        let errors = parse("name: x\ntests:\n  - name: t\n    when: \"a 'b\"\n").unwrap_err();
-        assert!(errors[0].contains("guillemets"), "{errors:?}");
+    fn when_is_a_list_of_strings() {
+        let errors = parse("name: x\ntests:\n  - name: t\n    when: -l\n").unwrap_err();
+        assert!(errors[0].starts_with("/tests/0/when"), "{errors:?}");
+        let errors = parse("name: x\ntests:\n  - name: t\n    when: [-n, 3]\n").unwrap_err();
+        assert!(errors[0].starts_with("/tests/0/when/1"), "{errors:?}");
     }
 
     #[test]
     fn yaml_1_2_booleans_and_duplicate_keys() {
-        let spec = parse("name: y\ntests:\n  - name: on\n    when: a\n").unwrap();
+        let spec = parse("name: y\ntests:\n  - name: on\n    when: [a]\n").unwrap();
         assert_eq!(spec.name, "y");
         assert_eq!(spec.tests[0].name, "on");
         let errors = parse("name: x\nname: z\ntests: []\n").unwrap_err();
