@@ -105,11 +105,11 @@ jobs:
           specs: .github/action-test
           junit: rapport.xml
           runs: "2"
-      - name: Le rapport JUnit et le résumé existent
+      # Le résumé, écrit dans le $GITHUB_STEP_SUMMARY propre à l'étape précédente,
+      # se lit sur la page du job : une étape suivante ne peut pas le relire.
+      - name: Le rapport JUnit existe
         shell: bash
-        run: |
-          grep -q '<testsuites name="clispec" tests="2" failures="0"' rapport.xml
-          grep -q '### ✅ clispec : 2 réussi(s)' "$GITHUB_STEP_SUMMARY"
+        run: grep -q '<testsuites name="clispec" tests="2" failures="0"' rapport.xml
       - name: Action avec une release téléchargée
         uses: ./
         with:
