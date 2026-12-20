@@ -53,7 +53,8 @@ Pour l'instant, on compile le runner depuis les sources, avec `cargo build --rel
 | `examples/` | specs d'exemple (PIMO) |
 
 Les conventions de commit, de version et de release sont dans
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](CONTRIBUTING.md), la politique de sécurité dans
+[SECURITY.md](SECURITY.md).
 
 ## Feuille de route
 
