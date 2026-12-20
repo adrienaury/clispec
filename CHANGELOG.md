@@ -7,6 +7,14 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.2.1](https://github.com/adrienaury/clispec/compare/v0.2.0...v0.2.1) - 2026-12-20
+
+### Added
+
+- *(runner)* Ajouter --runs à run et next pour détecter les tests instables ([#10](https://github.com/adrienaury/clispec/pull/10))
+- *(skills)* Ajouter la skill clispec pour agents de code ([#12](https://github.com/adrienaury/clispec/pull/12))
+- *(runner)* Ajouter le rapport JUnit et l'action GitHub ([#13](https://github.com/adrienaury/clispec/pull/13))
+
 ## [0.2.0](https://github.com/adrienaury/clispec/compare/v0.1.0...v0.2.0) - 2026-12-20
 
 ### Added
