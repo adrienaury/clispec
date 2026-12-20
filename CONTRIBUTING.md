@@ -36,11 +36,16 @@ Le comportement de clispec est lui-même spécifié en clispec, dans
 `runner/tests/specs/`. `cargo test` les exécute avec le binaire compilé,
 et vérifie que les specs de `examples/` sont valides.
 
-Ces specs lancent parfois un `clispec run` imbriqué, qui doit recevoir le
-chemin du binaire par `--cli`, puisqu'aucun `PATH` n'est transmis aux tests.
-Elles écrivent `__CLISPEC__` à sa place : le harnais (`runner/tests/specs.rs`)
-le remplace par le chemin absolu du binaire dans une copie des fichiers. Elles
-ne se lancent donc pas directement avec `clispec run`.
+Pour tester `run`, `next` et `fill`, ces specs lancent un `clispec run`
+imbriqué sur `cli-factice` (`runner/tests/cli-factice/`), un petit CLI de test
+piloté par ses arguments : `--stdout TEXTE`, `--exit CODE`, `--write CHEMIN
+TEXTE`, `--env`, `--random`, `--sleep`… Il est compilé avec le reste mais
+n'est ni empaqueté ni publié.
+
+Aucun `PATH` n'est transmis aux tests, et le chemin de `cli-factice` dépend de
+la machine : les specs écrivent `__CLI_FACTICE__`, que le harnais
+(`runner/tests/specs.rs`) remplace par ce chemin dans une copie des fichiers.
+Elles ne se lancent donc pas directement avec `clispec run`.
 
 ```sh
 cargo test --test specs                                   # specs de clispec et exemples
