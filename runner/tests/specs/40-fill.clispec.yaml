@@ -1,0 +1,80 @@
+name: Remplissage des attendus
+description: |
+  clispec fill exécute les tests dont un attendu stdout ou stderr est laissé
+  vide, et y écrit la sortie obtenue. Le reste du fichier est conservé.
+tests:
+  - name: écrit la sortie et conserve le reste du fichier
+    given:
+      files:
+        a.clispec.yaml: |
+          # commentaire conservé
+          name: a
+          tests:
+            - name: chemin absent
+              when: clispec validate absent
+              then:
+                exit: 2
+                stdout: ~
+                stderr:   # à remplir
+    when: clispec fill
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ chemin absent : stdout rempli
+          ✓ chemin absent : stderr rempli
+
+        2 attendu(s) rempli(s), 0 refusé(s)
+      files:
+        a.clispec.yaml: |
+          # commentaire conservé
+          name: a
+          tests:
+            - name: chemin absent
+              when: clispec validate absent
+              then:
+                exit: 2
+                stdout: ""
+                stderr: |
+                  erreur : absent : introuvable
+
+  - name: un test qui échoue déjà n'est pas rempli
+    given:
+      files:
+        a.clispec.yaml: &failing |
+          name: a
+          tests:
+            - name: t
+              when: clispec validate absent
+              then:
+                exit: 0
+                stderr:
+    when: clispec fill
+    then:
+      exit: 1
+      stdout: { contains: "le test échoue déjà, rien n'est rempli" }
+      files:
+        a.clispec.yaml: *failing
+
+  - name: rien à remplir
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: clispec --version
+    when: clispec fill
+    then:
+      exit: 0
+      stdout: |
+        Aucun attendu à remplir.
+
+  - name: au moins une exécution par test
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n    when: clispec\n"
+    when: clispec fill --runs 0
+    then:
+      exit: 2
+      stderr: { contains: "--runs" }

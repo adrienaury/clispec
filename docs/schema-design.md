@@ -117,13 +117,24 @@ stabilité des valeurs.
 
 Ces valeurs ne s'inventent pas à la main. C'est **l'outil** qui aide à les
 remplir, sans rien ajouter au DSL : `clispec fill` exécute les tests dont un
-attendu `stdout` ou `stderr` est vide (`stdout:` sans valeur) et y écrit la
-sortie obtenue. Il exécute chaque test deux fois et refuse de remplir si la
-sortie change. Les fichiers ne sont pas concernés : dans `then.files`, une
-valeur vide signifie « ce fichier ne doit pas exister ».
+attendu `stdout` ou `stderr` est vide (`stdout:`, `stdout: ~`) et y écrit la
+sortie obtenue.
 
-En attendant `clispec fill` (pas encore disponible), `clispec run` signale ces
-tests comme « à remplir » sans les faire échouer.
+- Seule la ligne vide est remplacée : commentaires et mise en forme du reste
+  du fichier sont conservés. Une sortie sur plusieurs lignes est écrite en bloc
+  littéral (`|`), une sortie sur une ligne entre guillemets.
+- Chaque test est exécuté plusieurs fois (`--runs`, 2 par défaut) : si la
+  sortie change, rien n'est rempli.
+- Si le test échoue déjà sur ses autres attendus (par exemple `exit`), rien
+  n'est rempli.
+- Le fichier modifié est relu avant d'être écrit : chaque valeur doit redonner
+  exactement la sortie obtenue.
+
+Les fichiers ne sont pas concernés : dans `then.files`, une valeur vide
+signifie « ce fichier ne doit pas exister ».
+
+Tant qu'un attendu n'est pas rempli, `clispec run` signale le test comme
+« à remplir » sans le faire échouer.
 
 ## Hors périmètre de la v1
 
