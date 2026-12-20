@@ -1,0 +1,17 @@
+name: Logs selon la verbosité
+description: |
+  Format des logs écrits sur stderr selon --verbosity.
+  (Exemple illustratif : les valeurs attendues restent à écrire.)
+tests:
+  - name: par défaut, rien sur stderr
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking: []
+      stdin: |
+        {"name":"Toto"}
+    when: pimo
+    then:
+      exit: 0
+      stderr: ""

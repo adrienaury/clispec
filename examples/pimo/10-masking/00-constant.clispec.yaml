@@ -1,0 +1,19 @@
+name: Masque constant
+description: Le masque le plus simple, sans aléatoire.
+tests:
+  - name: remplace la valeur par une constante
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking:
+            - selector: { jsonpath: name }
+              mask: { constant: Benjamin }
+      stdin: |
+        {"name":"Toto"}
+    when: pimo
+    then:
+      exit: 0
+      stderr: ""
+      stdout: |
+        {"name":"Benjamin"}

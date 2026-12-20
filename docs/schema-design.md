@@ -1,0 +1,125 @@
+# clispec — Conception du DSL (brouillon v1, version minimale)
+
+## Principe
+
+Un test, c'est un **état initial**, une **commande** et des **attendus**. Rien de plus.
+
+```yaml
+name: wcl
+tests:
+  - name: compte les lignes lues sur stdin
+    given:
+      stdin: |
+        a
+        b
+    when: wcl -l
+    then:
+      exit: 0
+      stdout: |
+        2
+```
+
+## Mots-clés (la liste complète : 16)
+
+| Niveau | Mot-clé | Rôle |
+|---|---|---|
+| fichier | `name` | nom du CLI ou de la spec |
+| fichier | `description` | ce sur quoi se concentre cette spec (facultatif) |
+| fichier | `tests` | liste des tests, du plus simple au plus complexe |
+| test | `name` | description du comportement |
+| test | `given` | état initial |
+| test | `when` | commande à exécuter |
+| test | `then` | attendus |
+| given | `stdin` | entrée standard |
+| given | `files` | fichiers présents avant l'exécution (chemin → contenu) |
+| given | `env` | variables d'environnement |
+| then | `exit` | code retour |
+| then | `stdout` | sortie standard |
+| then | `stderr` | sortie d'erreur |
+| then | `files` | fichiers attendus après l'exécution (chemin → contenu) |
+| valeur | `contains` | la sortie contient ce texte |
+| valeur | `regex` | la sortie correspond à l'expression |
+
+## Règles
+
+1. **Une valeur texte est comparée à l'identique.** C'est le cas normal.
+2. Les blocs YAML gèrent le retour à la ligne final : `|` en ajoute un, `|-` n'en
+   ajoute pas.
+3. **Ce qui n'est pas écrit dans `then` n'est pas vérifié.**
+4. Dans `then.files`, `null` signifie « ce fichier ne doit pas exister ».
+5. Chaque test s'exécute dans un répertoire temporaire vide, avec un
+   environnement vide en dehors de `PATH` et de ce que déclare `env`.
+6. `when` est découpé comme en shell mais exécuté sans shell. Pour un pipe,
+   on écrit explicitement `sh -c '…'`.
+7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
+   (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
+
+```yaml
+then:
+  exit: 2
+  stdout: ""                       # doit être vide
+  stderr: { contains: missing.txt }
+  files:
+    out.txt: "2\n"
+    tmp.lock: null                 # ne doit pas exister
+```
+
+## Organisation et ordre des specs
+
+Une spec par fichier, chaque fichier se concentre sur un aspect. La hiérarchie
+et l'ordre reposent sur **l'arborescence**, pas sur des mots-clés :
+
+- **un dossier = un thème** (masquage, logs, cache…) ;
+- **un fichier = un aspect** du thème ;
+- **un préfixe numérique fixe l'ordre** : on lit les chemins dans l'ordre
+  alphabétique, et cet ordre est celui de l'implémentation, du plus simple au
+  plus avancé ;
+- **à l'intérieur d'un fichier**, les tests sont aussi ordonnés du plus simple
+  au plus complexe.
+
+```
+spec/
+  00-basics.clispec.yaml          # --help, option inconnue, lancement sans paramètre
+  10-masking/
+    00-constant.clispec.yaml
+    20-random-choice.clispec.yaml
+  20-logs/
+    00-verbosity.clispec.yaml     # format des logs sur stderr selon --verbosity
+  30-cache/
+    00-dump.clispec.yaml
+```
+
+Les numéros vont de 10 en 10 pour pouvoir insérer un fichier sans tout
+renuméroter.
+
+Chaque fichier a un `name` et une `description` facultative : à quoi sert
+cette spec, sur quoi elle se concentre. Avec `description`, le DSL compte
+**16 mots-clés**.
+
+Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
+faire passer le premier qui échoue, recommencer.** Le runner l'outille sans
+rien ajouter au DSL :
+
+- `clispec run spec/` exécute tout dans cet ordre ;
+- `clispec run spec/20-logs/` ne lance qu'un thème ;
+- `clispec next spec/` affiche uniquement le premier test en échec, avec son
+  diff : c'est la prochaine chose à implémenter.
+
+## Sorties pseudo-aléatoires déterministes (PIMO)
+
+À graine fixée, la sortie est toujours la même : on l'écrit donc **à
+l'identique**, comme n'importe quelle autre sortie. Le test garantit alors la
+stabilité des valeurs.
+
+Ces valeurs ne s'inventent pas à la main. C'est **l'outil** qui aide à les
+remplir, sans rien ajouter au DSL : `clispec fill` exécute les tests dont un
+attendu `stdout` ou `stderr` est vide (`stdout:` sans valeur) et y écrit la
+sortie obtenue. Il exécute chaque test deux fois et refuse de remplir si la
+sortie change. Les fichiers ne sont pas concernés : dans `then.files`, une
+valeur vide signifie « ce fichier ne doit pas exister ».
+
+## Hors périmètre de la v1
+
+- Les sorties non déterministes (sans graine) : on ne les teste pas, ou
+  seulement avec `regex`.
+- Les scénarios en plusieurs étapes et les processus serveur.

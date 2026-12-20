@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "clispec",
+  "description": "Spécification comportementale d'un CLI : état initial, commande, attendus.",
+  "type": "object",
+  "required": ["name", "tests"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "description": "Nom de la spec." },
+    "description": { "type": "string", "description": "Ce sur quoi se concentre cette spec." },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Tests, du plus simple au plus complexe.",
+      "items": { "$ref": "#/$defs/test" }
+    }
+  },
+  "$defs": {
+    "test": {
+      "type": "object",
+      "required": ["name", "when"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Comportement décrit." },
+        "given": { "$ref": "#/$defs/given" },
+        "when": { "type": "string", "minLength": 1, "description": "Commande, découpée comme en shell, exécutée sans shell." },
+        "then": { "$ref": "#/$defs/then" }
+      }
+    },
+    "given": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stdin": { "type": "string", "description": "Entrée standard." },
+        "files": {
+          "type": "object",
+          "description": "Fichiers présents avant l'exécution : chemin relatif -> contenu.",
+          "additionalProperties": { "type": "string" }
+        },
+        "env": {
+          "type": "object",
+          "description": "Variables d'environnement.",
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        }
+      }
+    },
+    "then": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exit": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Code retour." },
+        "stdout": { "$ref": "#/$defs/expectedOutput" },
+        "stderr": { "$ref": "#/$defs/expectedOutput" },
+        "files": {
+          "type": "object",
+          "description": "Fichiers après l'exécution : chemin -> contenu attendu, ou null s'il ne doit pas exister.",
+          "additionalProperties": {
+            "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }]
+          }
+        }
+      }
+    },
+    "expectedOutput": {
+      "description": "Texte attendu. null : à remplir par `clispec fill`.",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }]
+    },
+    "text": {
+      "oneOf": [
+        { "type": "string", "description": "Égalité exacte." },
+        {
+          "type": "object",
+          "required": ["contains"],
+          "additionalProperties": false,
+          "properties": { "contains": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "required": ["regex"],
+          "additionalProperties": false,
+          "properties": { "regex": { "type": "string", "format": "regex" } }
+        }
+      ]
+    }
+  }
+}

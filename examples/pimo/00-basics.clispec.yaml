@@ -1,0 +1,15 @@
+name: Lancement de base
+description: |
+  Premiers comportements à implémenter : aide, option inconnue.
+  Aucun fichier de masquage n'est nécessaire.
+tests:
+  - name: --help affiche l'aide
+    when: pimo --help
+    then:
+      exit: 0
+      stdout: { contains: "Usage:" }
+
+  - name: une option inconnue est refusée
+    when: pimo -unknown
+    then:
+      exit: 1

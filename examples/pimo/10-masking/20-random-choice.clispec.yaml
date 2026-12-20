@@ -1,0 +1,38 @@
+name: Masque randomChoice
+description: Choix pseudo-aléatoire dans une liste, stable à graine fixée.
+
+tests:
+  - name: avec graine, le masquage est stable et cohérent
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          seed: 1
+          masking:
+            - selector: { jsonpath: name }
+              mask:
+                randomChoice: [Mickael, Mathieu, Marcel]
+              seed: { field: name }
+      stdin: |
+        {"name":1}
+        {"name":2}
+        {"name":3}
+        {"name":2}
+        {"name":1}
+        {"name":3}
+    when: pimo
+    then:
+      exit: 0
+      stderr: ""
+      stdout: |
+        {"name":"Mickael"}
+        {"name":"Marcel"}
+        {"name":"Mathieu"}
+        {"name":"Marcel"}
+        {"name":"Mickael"}
+        {"name":"Mathieu"}
+
+  - name: une option inconnue est refusée
+    when: pimo -unknown
+    then:
+      exit: 1

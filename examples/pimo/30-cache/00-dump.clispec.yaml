@@ -1,0 +1,23 @@
+name: Cache de valeurs
+description: |
+  Export du cache de masquage dans un fichier.
+  (Exemple illustratif : on vérifie seulement que le fichier existe et n'est pas vide.)
+tests:
+  - name: --dump-cache écrit le cache dans un fichier
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          seed: 1
+          masking:
+            - selector: { jsonpath: name }
+              mask:
+                randomChoice: [Mickael, Mathieu, Marcel]
+              cache: name
+      stdin: |
+        {"name":"Toto"}
+    when: pimo --dump-cache name=cache.jsonl
+    then:
+      exit: 0
+      files:
+        cache.jsonl: { regex: "." }
