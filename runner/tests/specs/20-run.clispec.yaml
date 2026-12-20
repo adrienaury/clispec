@@ -218,3 +218,46 @@ tests:
     then:
       exit: 2
       stderr: { contains: "/tests/0/when" }
+
+  - name: --runs relance chaque test et signale un test instable
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--exit-random]
+              then:
+                exit: 0
+    when: [run, --cli, __CLI_FACTICE__, --runs, "40"]
+    then:
+      exit: 1
+      stdout: { regex: 'instable : échoue ([1-9]|[1-3][0-9]) fois sur 40 exécutions' }
+
+  - name: --runs indique un test qui échoue à chaque exécution
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--exit, "1"]
+              then:
+                exit: 0
+            - name: u
+              then:
+                exit: 0
+    when: [run, --cli, __CLI_FACTICE__, --runs, "3"]
+    then:
+      exit: 1
+      stdout:
+        regex: "(?s)✗ t\n.*échoue à chacune des 3 exécutions\n      exit : attendu 0, obtenu 1\n  ✓ u\n.*1 réussi\\(s\\), 1 échoué\\(s\\)"
+
+  - name: --runs vaut au moins 1
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
+    when: [run, --cli, __CLI_FACTICE__, --runs, "0"]
+    then:
+      exit: 2
+      stderr: { contains: "--runs" }

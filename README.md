@@ -54,6 +54,7 @@ clispec validate spec/                         # vérifie le format des fichiers
 clispec run spec/ --cli target/debug/wcl       # exécute tous les tests, dans l'ordre des chemins
 clispec next spec/ --cli target/debug/wcl      # affiche seulement le prochain test à faire passer
 clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus laissés vides
+clispec run spec/ --cli target/debug/wcl --runs 10   # relance chaque test 10 fois
 ```
 
 `--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
@@ -74,6 +75,11 @@ d'un générateur pseudo-aléatoire à graine fixée. On laisse l'attendu vide
 (`stdout:`), `fill` exécute le test et écrit la sortie obtenue dans la spec, sans
 toucher au reste du fichier. Il refuse si la sortie change d'une exécution à
 l'autre (`--runs`, 2 par défaut) ou si le test échoue déjà sur ses autres attendus.
+
+`--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut).
+Un test échoue si une seule exécution échoue, et le rapport l'indique
+(« instable : échoue 4 fois sur 20 exécutions »). Un test instable révèle une
+spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
 
 | Code de sortie | `validate` | `run`, `next` | `fill` |
 |---|---|---|---|

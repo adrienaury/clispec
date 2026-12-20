@@ -43,16 +43,7 @@ enum Command {
     /// Affiche uniquement le premier test en échec : la prochaine chose à implémenter.
     Next(RunArgs),
     /// Écrit dans les specs les sorties des attendus `stdout:` ou `stderr:` laissés vides.
-    Fill(FillArgs),
-}
-
-#[derive(Args)]
-struct FillArgs {
-    #[command(flatten)]
-    run: RunArgs,
-    /// Nombre d'exécutions par test : la sortie doit être identique à chaque fois.
-    #[arg(long, default_value_t = 2, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
-    runs: u32,
+    Fill(RunArgs),
 }
 
 #[derive(Args)]
@@ -66,6 +57,10 @@ struct RunArgs {
     /// Délai maximal d'une exécution, en secondes.
     #[arg(long, default_value_t = 10, value_name = "SECONDES")]
     timeout: u64,
+    /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
+    /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
+    runs: Option<u32>,
 }
 
 fn main() -> ExitCode {
@@ -119,6 +114,7 @@ fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
         Err(code) => return code,
     };
 
+    let runs = args.runs.unwrap_or(1);
     let total: usize = specs.iter().map(|(_, spec)| spec.tests.len()).sum();
     let mut counts = Counts::default();
     for (path, spec) in &specs {
@@ -126,11 +122,7 @@ fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
             println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
         }
         for test in &spec.tests {
-            let verdict = match exec::run(test, &options) {
-                Ok(outcome) => check::verdict(&test.then, &outcome),
-                Err(e) => Verdict::Fail(vec![e]),
-            };
-            match verdict {
+            match judge(test, &options, runs) {
                 Verdict::Pass => {
                     counts.passed += 1;
                     if !stop_at_first {
@@ -188,8 +180,9 @@ fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
     if counts.failed > 0 { FAILED } else { OK }
 }
 
-fn fill(args: &FillArgs, style: &Style) -> u8 {
-    let (specs, options) = match prepare(&args.run, style) {
+fn fill(args: &RunArgs, style: &Style) -> u8 {
+    let runs = args.runs.unwrap_or(2);
+    let (specs, options) = match prepare(args, style) {
         Ok(prepared) => prepared,
         Err(code) => return code,
     };
@@ -230,7 +223,7 @@ fn fill(args: &FillArgs, style: &Style) -> u8 {
         let mut names = Vec::new();
         for (i, channels) in pending {
             let test = &spec.tests[i];
-            match outputs(test, &channels, args.runs, &options) {
+            match outputs(test, &channels, runs, &options) {
                 Ok(values) => {
                     for (channel, value) in channels.into_iter().zip(values) {
                         let line = match channel {
@@ -291,6 +284,45 @@ fn fill(args: &FillArgs, style: &Style) -> u8 {
     println!();
     println!("{filled} attendu(s) rempli(s), {refused} refusé(s)");
     if refused > 0 { FAILED } else { OK }
+}
+
+/// Exécute un test `runs` fois : il échoue si une seule exécution échoue.
+///
+/// L'échec rapporté est celui de la première exécution qui échoue, précédé du
+/// nombre d'échecs quand il y a plusieurs exécutions.
+fn judge(test: &spec::Test, options: &exec::Options, runs: u32) -> Verdict {
+    let mut first_failure = None;
+    let mut failed = 0;
+    let mut pending = None;
+    for _ in 0..runs {
+        let verdict = match exec::run(test, options) {
+            Ok(outcome) => check::verdict(&test.then, &outcome),
+            Err(e) => Verdict::Fail(vec![e]),
+        };
+        match verdict {
+            Verdict::Pass => {}
+            Verdict::Pending(channels) => pending = Some(channels),
+            Verdict::Fail(failures) => {
+                failed += 1;
+                first_failure.get_or_insert(failures);
+            }
+        }
+    }
+    match (first_failure, pending) {
+        (Some(mut failures), _) => {
+            if runs > 1 {
+                let note = if failed < runs {
+                    format!("instable : échoue {failed} fois sur {runs} exécutions")
+                } else {
+                    format!("échoue à chacune des {runs} exécutions")
+                };
+                failures.insert(0, note);
+            }
+            Verdict::Fail(failures)
+        }
+        (None, Some(channels)) => Verdict::Pending(channels),
+        (None, None) => Verdict::Pass,
+    }
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.

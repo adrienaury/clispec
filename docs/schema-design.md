@@ -116,6 +116,8 @@ rien ajouter au DSL :
 
 - `clispec run spec/ --cli target/debug/pimo` exécute tout dans cet ordre ;
 - `clispec run spec/20-logs/ --cli target/debug/pimo` ne lance qu'un thème ;
+- `clispec run spec/ --cli target/debug/pimo --runs 10` relance chaque test
+  10 fois pour détecter les tests instables ;
 - `clispec next spec/ --cli target/debug/pimo` affiche uniquement le premier
   test en échec, avec son diff : c'est la prochaine chose à implémenter.
 

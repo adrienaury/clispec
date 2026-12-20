@@ -11,6 +11,7 @@
 //! | `--env` | écrit les variables d'environnement reçues, une `NOM=valeur` par ligne, triées |
 //! | `--write CHEMIN TEXTE` | écrit TEXTE dans le fichier CHEMIN |
 //! | `--random` | écrit sur stdout une valeur différente à chaque exécution |
+//! | `--exit-random` | s'arrête avec le code 0 ou 1, au hasard |
 //! | `--sleep SECONDES` | attend |
 //! | `--exit CODE` | s'arrête avec ce code retour |
 //!
@@ -58,6 +59,17 @@ fn main() -> ExitCode {
                     .as_nanos();
                 writeln!(out, "{nanos}-{}", std::process::id()).unwrap();
                 Ok(())
+            }
+            "--exit-random" => {
+                // Pas de 100 ns : la résolution de l'horloge sous Windows.
+                let ticks = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos()
+                    / 100;
+                out.flush().unwrap();
+                err.flush().unwrap();
+                std::process::exit((ticks % 2) as i32)
             }
             "--sleep" => value("--sleep").and_then(|v| {
                 let secs: u64 = v
