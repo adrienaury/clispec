@@ -1,0 +1,4 @@
+# Fins de ligne LF partout, y compris sous Windows : les specs comparent
+# stdin, stdout, stderr et fichiers octet pour octet.
+* text=auto eol=lf
+*.clispec.yaml text eol=lf
