@@ -7,6 +7,13 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/adrienaury/clispec/compare/v0.1.0...v0.2.0) - 2026-12-20
+
+### Added
+
+- *(runner)* Ajouter clispec fill ([#4](https://github.com/adrienaury/clispec/pull/4))
+- *(dsl)* [**breaking**] When ne contient que les arguments du CLI testé ([#7](https://github.com/adrienaury/clispec/pull/7))
+
 ## [0.1.0](https://github.com/adrienaury/clispec/releases/tag/v0.1.0) - 2026-12-20
 
 ### Added
