@@ -81,7 +81,13 @@ quels attendus restent à remplir.
 ## 6. Valider
 
 Lance `clispec validate spec/` et corrige jusqu'à ce que tous les fichiers
-soient valides. Si une implémentation existe, lance aussi
+soient valides.
+
+Si le CLI n'existe pas encore, tu peux vérifier la cohérence de la spec avec un
+prototype jetable (un petit script dans un dossier à part, avec un chemin
+absolu dans son en-tête puisque `PATH` n'est pas transmis) : une spec que
+même un prototype ne peut pas satisfaire contient une erreur de calcul ou une
+contradiction. Supprime le prototype ensuite, ou dis à l'utilisateur où il est. Si une implémentation existe, lance aussi
 `clispec run spec/ --cli <binaire>` et présente les écarts à l'utilisateur
 comme des questions : la spec a-t-elle tort, ou l'implémentation ?
 

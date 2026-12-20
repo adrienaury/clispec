@@ -1,0 +1,23 @@
+name: wcl
+tests:
+  - name: test1
+    given:
+      stdin: "a\nb\n"
+    when: wcl -l
+    then:
+      exit: "0"
+      stdout: { contains: "2" }
+
+  - name: fichier absent
+    when: [absent.txt]
+    then:
+      stderr: { contains: introuvable }
+
+  - name: compte un fichier
+    given:
+      files:
+        in.txt: "un deux\ntrois\n"
+    when: [-l, in.txt]
+    then:
+      exit: 0
+      stdout: "2\n"

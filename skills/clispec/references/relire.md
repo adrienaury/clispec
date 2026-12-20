@@ -54,7 +54,18 @@ messages d'erreur).
 - `clispec run <dossier> --cli <binaire> --runs 10` : un test instable révèle
   une spec ambiguë ou un CLI non déterministe. Dans les deux cas, il faut trancher.
 
-## 4. Rapport
+## 4. Prouver une ambiguïté
+
+Une ambiguïté convainc mieux par l'exemple. Quand c'est possible, écris une
+implémentation volontairement fausse mais qui passe la spec (un petit script
+dans un dossier à part, jamais dans la spec), et montre-la : « un `wcl` qui
+affiche `lignes: 20` passe le test, parce que `contains: "2"` l'accepte ». Après
+correction, la même implémentation doit échouer.
+
+Le script lancé par `--cli` doit être exécutable et ne pas dépendre de `PATH` :
+utilise un chemin absolu dans son en-tête (`#!/bin/sh`, `#!/usr/bin/python3`).
+
+## 5. Rapport
 
 Classe les points du plus bloquant au moins grave, chacun avec le fichier, le
 test, le problème en une phrase et une correction proposée en YAML :

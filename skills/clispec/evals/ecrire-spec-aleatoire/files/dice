@@ -1,0 +1,49 @@
+#!/usr/bin/python3
+"""dice : lance des dés. Implémentation de référence."""
+import random
+import sys
+
+USAGE = "Usage: dice [-n NOMBRE] [-f FACES] [--seed GRAINE]\n"
+
+
+def entier(nom, valeur, minimum):
+    try:
+        n = int(valeur)
+    except ValueError:
+        n = None
+    if n is None or n < minimum:
+        sys.stderr.write(f"dice: {nom} invalide : {valeur}\n")
+        sys.exit(2)
+    return n
+
+
+def main(args):
+    nombre, faces, graine = 1, 6, None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-h", "--help"):
+            sys.stdout.write(USAGE)
+            return 0
+        if a in ("-n", "-f", "--seed"):
+            if i + 1 >= len(args):
+                sys.stderr.write(f"dice: valeur manquante pour {a}\n")
+                return 2
+            v = args[i + 1]
+            if a == "-n":
+                nombre = entier("nombre", v, 1)
+            elif a == "-f":
+                faces = entier("faces", v, 2)
+            else:
+                graine = entier("graine", v, 0)
+            i += 2
+            continue
+        sys.stderr.write(f"dice: option inconnue : {a}\n")
+        return 2
+    rng = random.Random(graine)
+    for _ in range(nombre):
+        sys.stdout.write(f"{rng.randint(1, faces)}\n")
+    return 0
+
+
+sys.exit(main(sys.argv[1:]))

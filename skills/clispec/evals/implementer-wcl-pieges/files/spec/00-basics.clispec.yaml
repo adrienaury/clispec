@@ -1,0 +1,32 @@
+name: Lancement de base
+description: Aide, option inconnue et lecture de stdin sans option.
+tests:
+  - name: sans argument, compte stdin (lignes, mots, octets)
+    given:
+      stdin: "a b\nc\n"
+    then:
+      exit: 0
+      stdout: "2 3 6\n"
+      stderr: ""
+
+  - name: stdin vide
+    given:
+      stdin: ""
+    then:
+      exit: 0
+      stdout: "0 0 0\n"
+      stderr: ""
+
+  - name: --help affiche l'usage
+    when: [--help]
+    then:
+      exit: 0
+      stdout: { contains: "Usage: wcl" }
+      stderr: ""
+
+  - name: une option inconnue est refusée
+    when: [-x]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: "wcl: option inconnue : -x\n"

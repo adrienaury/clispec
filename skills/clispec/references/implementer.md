@@ -12,6 +12,11 @@ La spec fait foi. Ces règles en découlent :
   faux, ambigu ou contradictoire, arrête-toi et pose la question à l'utilisateur,
   en citant le test. Il peut corriger la spec ; toi, tu ne le fais qu'avec son
   accord explicite.
+- **Un test peut contredire la spec sans contredire un autre test** : sa sortie
+  attendue peut aller contre la `description` du fichier ou contre un test
+  d'un autre fichier (par exemple des octets ici, des caractères là). Avant de
+  généraliser à partir d'un test, vérifie qu'il est cohérent avec le reste ;
+  sinon, signale-le au lieu de choisir en silence.
 - **Implémente le comportement, pas les exemples.** Un code qui reconnaît les
   entrées des tests pour renvoyer leurs sorties passe la spec mais ne construit
   rien. Généralise : le test « compte 2 lignes » demande de compter les lignes.
@@ -43,7 +48,8 @@ La spec fait foi. Ces règles en découlent :
 5. **Recompile et relance** `clispec next`. Si un test déjà vert repasse au
    rouge, corrige la régression avant d'avancer.
 6. **Recommence** jusqu'à « Tous les tests passent ».
-7. **Vérifie la stabilité** : `clispec run spec/ --cli <binaire> --runs 5`. Un
+7. **Vérifie la stabilité** : `clispec run spec/ --cli <binaire> --runs 5`
+   (si `clispec run --help` ne la connaît pas, relance `clispec run` plusieurs fois). Un
    test instable signale un comportement non déterministe (ordre d'itération,
    date, aléatoire sans graine) : corrige-le, ou signale-le si la spec ne dit
    pas quel ordre est attendu.

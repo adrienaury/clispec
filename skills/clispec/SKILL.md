@@ -76,7 +76,16 @@ clispec run  spec/ --cli <binaire> --runs 10   # détecte les tests instables
 ```
 
 `--cli` est un chemin (`target/debug/outil`, `./outil`) ou un nom cherché dans le
-`PATH`. Codes de sortie : 0 succès, 1 échec, 2 erreur d'usage ou spec invalide.
+`PATH`.
+
+| Code | `validate` | `run`, `next` | `fill` |
+|---|---|---|---|
+| 0 | fichiers valides | tous les tests passent | tout est rempli, ou rien à remplir |
+| 1 | au moins un fichier invalide | au moins un test échoue | au moins un attendu refusé |
+| 2 | erreur d'usage, aucun fichier | idem, ou spec invalide (aucun test exécuté) | idem |
+
+`--runs` n'existe que dans les versions récentes : vérifie sa présence avec
+`clispec run --help`. S'il manque, relance simplement `clispec run` plusieurs fois.
 
 Si `clispec` n'est pas installé, télécharge le binaire de la dernière release :
 https://github.com/adrienaury/clispec/releases (archives Linux x86_64 et
