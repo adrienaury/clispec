@@ -1,0 +1,77 @@
+# Relire une spec clispec
+
+But : trouver ce qui empêcherait d'implémenter correctement le CLI à partir de
+la spec seule — erreurs de format, ambiguïtés, oublis, contradictions — et
+proposer des corrections. Lis d'abord [dsl.md](dsl.md).
+
+Ne modifie pas les fichiers pendant la relecture : produis un rapport, puis
+applique les corrections que l'utilisateur accepte. La spec est un contrat ;
+c'est à lui de trancher.
+
+## 1. Format
+
+Lance `clispec validate <dossier>`. Une spec invalide n'exécute aucun test :
+ces erreurs passent en premier dans le rapport.
+
+## 2. Ce qu'il faut chercher
+
+**Ambiguïtés** (un même texte de spec admet plusieurs implémentations) :
+- `contains` ou `regex` là où la sortie complète est prévisible ;
+- canal absent de `then` alors qu'il compte : un succès sans `stderr: ""`, une
+  erreur sans `stdout: ""` ;
+- fichier écrit par le CLI mais non vérifié, ou fichier qui ne devrait pas
+  exister et n'est pas déclaré `null` ;
+- code retour absent sur un cas d'erreur ;
+- ordre de sortie non spécifié alors qu'il pourrait varier (lignes d'un
+  dictionnaire, parcours de fichiers).
+
+**Oublis** (comportements que la spec ne couvre pas) : passe en revue les cas
+systématiques de [ecrire.md](ecrire.md), section 4, pour chaque fonctionnalité.
+
+**Contradictions** : deux tests qui exigent des choses incompatibles, ou des
+conventions qui changent d'un fichier à l'autre (codes retour, format des
+messages d'erreur).
+
+**Organisation** :
+- `00-basics` présent et en tête ;
+- un aspect par fichier, numérotation de 10 en 10, ordre du simple au complexe ;
+- noms de tests qui décrivent un comportement ;
+- `description` présente.
+
+**Écarts à la vision** :
+- un test qui enchaîne plusieurs exécutions, ou dépend d'un autre test ;
+- un besoin de shell ou d'un autre programme (souvent visible dans les noms ou
+  descriptions) ;
+- une dépendance implicite à l'environnement de l'hôte : si le CLI a besoin de
+  `PATH`, `HOME` ou `TMPDIR`, la spec doit les déclarer dans `given.env`.
+
+**Attendus à remplir** : liste les `stdout:`/`stderr:` vides restants.
+
+## 3. Si une implémentation existe
+
+- `clispec run <dossier> --cli <binaire>` : chaque échec est soit un défaut du
+  CLI, soit un défaut de la spec. Signale-le sans présumer.
+- `clispec run <dossier> --cli <binaire> --runs 10` : un test instable révèle
+  une spec ambiguë ou un CLI non déterministe. Dans les deux cas, il faut trancher.
+
+## 4. Rapport
+
+Classe les points du plus bloquant au moins grave, chacun avec le fichier, le
+test, le problème en une phrase et une correction proposée en YAML :
+
+```
+## Bloquant
+- 10-masking/00-constant.clispec.yaml, « remplace la valeur » : `then.exit`
+  vaut "0" (texte) → spec invalide. Correction : `exit: 0`.
+
+## Ambiguïtés
+- …
+
+## Oublis
+- …
+
+## Remarques
+- …
+```
+
+Termine par une question : quelles corrections appliquer ?

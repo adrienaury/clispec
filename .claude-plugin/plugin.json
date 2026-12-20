@@ -1,0 +1,9 @@
+{
+  "name": "clispec",
+  "description": "Spécifier, relire et implémenter des CLI avec clispec, un DSL YAML de spécification comportementale.",
+  "author": { "name": "Adrien Aury" },
+  "homepage": "https://github.com/adrienaury/clispec",
+  "repository": "https://github.com/adrienaury/clispec",
+  "license": "MIT OR Apache-2.0",
+  "keywords": ["cli", "specification", "tdd", "yaml"]
+}

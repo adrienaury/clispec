@@ -1,0 +1,92 @@
+# Écrire une spec clispec
+
+But : produire des fichiers `*.clispec.yaml` qui décrivent assez précisément le
+CLI pour qu'un humain ou un agent puisse l'implémenter **à partir d'eux seuls**.
+Lis d'abord [dsl.md](dsl.md).
+
+## 1. Comprendre le CLI avant d'écrire
+
+Une spec se trompe surtout par ce qu'elle ne dit pas. Avant d'écrire, établis
+avec l'utilisateur (ou à partir de ce qu'il a déjà fourni : README, `--help`,
+implémentation existante, tests d'un autre outil) :
+
+- ce que fait le CLI, en une phrase ;
+- ses entrées : arguments et options, stdin, fichiers lus, variables d'environnement ;
+- ses sorties : stdout, stderr, fichiers écrits ;
+- ses **codes retour** et ses **messages d'erreur** ;
+- ce qui est déterministe ou non (aléatoire, date, ordre de parcours).
+
+Pose les questions par petits groupes, en proposant une réponse par défaut
+quand elle est évidente. Ne bloque pas sur l'exhaustivité : une première spec
+des cas nominaux, complétée ensuite, vaut mieux qu'un interrogatoire.
+
+Si le CLI existe déjà, tu peux l'exécuter pour observer son comportement, mais
+une spec n'est pas un enregistrement : demande-toi à chaque fois si le
+comportement observé est **voulu**. Un comportement accidentel (ordre aléatoire,
+message brut d'une exception) est une question à poser, pas une valeur à figer.
+
+## 2. Découper en thèmes et en aspects
+
+Propose l'arborescence avant d'écrire les tests : elle fixe l'ordre dans lequel
+le CLI sera implémenté.
+
+- `00-basics.clispec.yaml` d'abord : lancement sans argument, `--help`,
+  `--version`, option inconnue. Ce sont les premiers tests qu'un agent fera passer.
+- Puis un dossier par thème fonctionnel (`10-<thème>/`), un fichier par aspect,
+  numérotés de 10 en 10 pour pouvoir insérer sans renuméroter.
+- Une spec = un aspect. Si une spec mélange deux sujets, découpe-la.
+
+## 3. Écrire chaque test
+
+- **Un test = un comportement**, nommé comme une phrase qui le décrit
+  (« un fichier absent est signalé sur stderr »), pas comme un identifiant.
+- **Du simple au complexe** dans chaque fichier : cas nominal, variantes, erreurs.
+- **`given` complet** : tout ce dont le CLI a besoin y figure. Rien n'est hérité
+  de l'hôte, pas même `PATH`.
+- **Valeurs exactes** : écris la sortie attendue entière. Réserve `contains` et
+  `regex` aux parties réellement variables, et demande-toi d'abord si elles
+  devraient l'être.
+- **Exiger aussi ce qui doit être vide** : `stderr: ""` en cas de succès,
+  `stdout: ""` en cas d'erreur, sinon ces canaux ne sont pas vérifiés.
+- **Code retour exact** : `exit: 2`, pas « non nul ». Choisis une convention
+  (par exemple 0 succès, 1 erreur de traitement, 2 erreur d'usage) et tiens-la.
+- **Fichiers** : vérifie le contenu des fichiers écrits, et `null` pour ceux qui
+  ne doivent pas exister (fichier temporaire nettoyé, sortie non écrite en cas
+  d'erreur).
+- **Une seule exécution** : un enchaînement (exporter puis réimporter) devient
+  deux tests ; le fichier produit par le premier est écrit à la main dans le
+  `given` du second.
+- **Ancres YAML** pour un fichier de configuration répété (`&conf` / `*conf`).
+- Ajoute un **`description`** à chaque fichier : sur quoi se concentre la spec.
+
+## 4. Les cas à proposer systématiquement
+
+Pour chaque fonctionnalité, passe en revue et propose ceux qui s'appliquent :
+
+- argument obligatoire absent, valeur invalide, option inconnue ;
+- entrée vide (stdin vide, fichier vide) ;
+- fichier d'entrée absent, illisible, mal formé ;
+- fichier de sortie déjà présent (écrasé ? refusé ?) ;
+- caractères non ASCII, lignes très longues, absence de retour à la ligne final ;
+- combinaisons d'options qui s'excluent.
+
+## 5. Sorties qu'on ne peut pas écrire à la main
+
+Pour une sortie pseudo-aléatoire à graine fixée, laisse `stdout:` vide. Une
+fois qu'une implémentation de référence existe, `clispec fill` y écrit la sortie
+obtenue, après avoir vérifié qu'elle est stable. Les valeurs ainsi fixées
+garantissent la reproductibilité d'une version à l'autre. Dis à l'utilisateur
+quels attendus restent à remplir.
+
+## 6. Valider
+
+Lance `clispec validate spec/` et corrige jusqu'à ce que tous les fichiers
+soient valides. Si une implémentation existe, lance aussi
+`clispec run spec/ --cli <binaire>` et présente les écarts à l'utilisateur
+comme des questions : la spec a-t-elle tort, ou l'implémentation ?
+
+## 7. Rendre compte
+
+Résume pour l'utilisateur : l'arborescence créée, le nombre de tests par
+fichier, les choix que tu as faits à sa place (codes retour, messages), et les
+points restés ouverts.
