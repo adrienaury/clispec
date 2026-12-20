@@ -196,13 +196,13 @@ mod tests {
 name: x
 tests:
   - name: a
-    when: a
+    when: [a]
     then:
       exit: 0
       stdout:
       stderr: ~ # à remplir
   - name: b
-    when: b
+    when: [b]
     then:
       stdout: déjà là
 ";

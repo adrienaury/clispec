@@ -16,7 +16,7 @@ tests:
               cache: name
       stdin: |
         {"name":"Toto"}
-    when: pimo --dump-cache name=cache.jsonl
+    when: [--dump-cache, name=cache.jsonl]
     then:
       exit: 0
       files:

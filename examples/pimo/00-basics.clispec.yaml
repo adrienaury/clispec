@@ -4,12 +4,12 @@ description: |
   Aucun fichier de masquage n'est nécessaire.
 tests:
   - name: --help affiche l'aide
-    when: pimo --help
+    when: [--help]
     then:
       exit: 0
       stdout: { contains: "Usage:" }
 
   - name: une option inconnue est refusée
-    when: pimo -unknown
+    when: [-unknown]
     then:
       exit: 1

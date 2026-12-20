@@ -2,7 +2,7 @@
 
 use similar::TextDiff;
 
-use crate::exec::Outcome;
+use crate::exec::{FileState, Outcome};
 use crate::spec::{Text, Then};
 
 /// Résultat d'un test.
@@ -46,12 +46,17 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> Verdict {
     }
 
     for (name, expected) in &then.files {
-        let actual = outcome.files.get(name).and_then(Option::as_ref);
+        let actual = outcome.files.get(name).unwrap_or(&FileState::Absent);
         match (expected, actual) {
-            (None, None) => {}
-            (None, Some(_)) => failures.push(format!("fichier {name} : ne devrait pas exister")),
-            (Some(_), None) => failures.push(format!("fichier {name} : absent")),
-            (Some(text), Some(content)) => {
+            (_, FileState::Outside) => failures.push(format!(
+                "fichier {name} : lien qui sort du répertoire du test, non lu"
+            )),
+            (None, FileState::Absent) => {}
+            (None, FileState::Content(_)) => {
+                failures.push(format!("fichier {name} : ne devrait pas exister"))
+            }
+            (Some(_), FileState::Absent) => failures.push(format!("fichier {name} : absent")),
+            (Some(text), FileState::Content(content)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(content)) {
                     failures.push(format!("fichier {name} : {message}"));
                 }
@@ -184,8 +189,9 @@ mod tests {
         then.files.insert("absent.txt".into(), None);
         then.files.insert("out.txt".into(), Some(exact("2\n")));
         let mut run = outcome(0, "");
-        run.files.insert("absent.txt".into(), Some(b"x".to_vec()));
-        run.files.insert("out.txt".into(), None);
+        run.files
+            .insert("absent.txt".into(), FileState::Content(b"x".to_vec()));
+        run.files.insert("out.txt".into(), FileState::Absent);
         let Verdict::Fail(failures) = verdict(&then, &run) else {
             panic!("échec attendu");
         };

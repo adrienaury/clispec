@@ -2,7 +2,8 @@
 
 ## Principe
 
-Un test, c'est un **état initial**, une **commande** et des **attendus**. Rien de plus.
+Un test, c'est un **état initial**, les **arguments** passés au CLI testé et des
+**attendus**. Rien de plus.
 
 Une suite de specs décrit **un seul CLI**, et chaque test en isole **une
 exécution** : toutes les frontières du CLI sont bouchonnées dans `given`, ses
@@ -17,7 +18,7 @@ tests:
       stdin: |
         a
         b
-    when: wcl -l
+    when: [-l]
     then:
       exit: 0
       stdout: |
@@ -28,16 +29,16 @@ tests:
 
 | Niveau | Mot-clé | Rôle |
 |---|---|---|
-| fichier | `name` | nom du CLI ou de la spec |
+| fichier | `name` | nom de la spec |
 | fichier | `description` | ce sur quoi se concentre cette spec (facultatif) |
 | fichier | `tests` | liste des tests, du plus simple au plus complexe |
 | test | `name` | description du comportement |
 | test | `given` | état initial |
-| test | `when` | commande à exécuter |
+| test | `when` | arguments passés au CLI testé (liste ; absent : aucun argument) |
 | test | `then` | attendus |
 | given | `stdin` | entrée standard |
 | given | `files` | fichiers présents avant l'exécution (chemin → contenu) |
-| given | `env` | variables d'environnement |
+| given | `env` | variables d'environnement, les seules que reçoit le CLI |
 | then | `exit` | code retour |
 | then | `stdout` | sortie standard |
 | then | `stderr` | sortie d'erreur |
@@ -52,11 +53,14 @@ tests:
    ajoute pas.
 3. **Ce qui n'est pas écrit dans `then` n'est pas vérifié.**
 4. Dans `then.files`, `null` signifie « ce fichier ne doit pas exister ».
-5. Chaque test s'exécute dans un répertoire temporaire vide, avec un
-   environnement vide en dehors de `PATH` et de ce que déclare `env`.
-6. `when` est découpé comme en shell mais exécuté sans shell : pas de pipe,
-   de redirection ni d'expansion de variables. Il lance le CLI testé, rien
-   d'autre.
+5. Chaque test s'exécute dans un répertoire temporaire vide. Rien n'est hérité
+   de l'environnement de l'hôte : le CLI reçoit exactement les variables de
+   `env`, pas même `PATH`.
+6. `when` est la liste des arguments du CLI testé, un élément par argument :
+   `[--seed, "1", -c, masking.yml]`. Le nom du CLI n'y figure pas : il est
+   donné au lancement (`--cli`). Pas de shell, donc ni pipe, ni redirection, ni
+   expansion de variables. Les arguments sont des textes : un nombre s'écrit
+   entre guillemets (`"1"`), sinon la spec est invalide.
 7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
    (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
 8. `regex` cherche une correspondance n'importe où dans la sortie : on ancre
@@ -110,10 +114,10 @@ Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
 faire passer le premier qui échoue, recommencer.** Le runner l'outille sans
 rien ajouter au DSL :
 
-- `clispec run spec/` exécute tout dans cet ordre ;
-- `clispec run spec/20-logs/` ne lance qu'un thème ;
-- `clispec next spec/` affiche uniquement le premier test en échec, avec son
-  diff : c'est la prochaine chose à implémenter.
+- `clispec run spec/ --cli target/debug/pimo` exécute tout dans cet ordre ;
+- `clispec run spec/20-logs/ --cli target/debug/pimo` ne lance qu'un thème ;
+- `clispec next spec/ --cli target/debug/pimo` affiche uniquement le premier
+  test en échec, avec son diff : c'est la prochaine chose à implémenter.
 
 ## Sorties pseudo-aléatoires déterministes (PIMO)
 
@@ -156,6 +160,7 @@ Tant qu'un attendu n'est pas rempli, `clispec run` signale le test comme
   étape se teste séparément, l'état produit par l'une étant déclaré dans le
   `given` de la suivante.
 - **Le shell, les pipes et les scripts dans `when`**, qui décrivent un pipeline
-  et non le CLI testé (pas encore imposé par la v0.1).
+  et non le CLI testé. `when` ne contient que des arguments : ils sont
+  inexprimables.
 - **Les autres programmes que le CLI testé**, et plus largement tout ce qui
   relève des tests d'intégration.

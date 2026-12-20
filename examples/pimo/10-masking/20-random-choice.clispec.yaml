@@ -20,7 +20,6 @@ tests:
         {"name":2}
         {"name":1}
         {"name":3}
-    when: pimo
     then:
       exit: 0
       stderr: ""
@@ -33,6 +32,6 @@ tests:
         {"name":"Mathieu"}
 
   - name: une option inconnue est refusée
-    when: pimo -unknown
+    when: [-unknown]
     then:
       exit: 1

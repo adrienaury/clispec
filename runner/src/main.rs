@@ -5,7 +5,6 @@ mod exec;
 mod fill;
 mod spec;
 
-use std::collections::BTreeMap;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -61,10 +60,9 @@ struct RunArgs {
     /// Fichiers *.clispec.yaml ou dossiers à parcourir.
     #[arg(default_value = ".")]
     paths: Vec<PathBuf>,
-    /// Binaire à tester à la place de celui du PATH (répétable).
-    /// Il remplace les commandes qui portent son nom : `--bin target/debug/pimo`.
-    #[arg(long = "bin", value_name = "CHEMIN")]
-    bins: Vec<PathBuf>,
+    /// CLI testé : un chemin (`target/debug/pimo`) ou un nom cherché dans le PATH (`pimo`).
+    #[arg(long, value_name = "CLI")]
+    cli: PathBuf,
     /// Délai maximal d'une exécution, en secondes.
     #[arg(long, default_value_t = 10, value_name = "SECONDES")]
     timeout: u64,
@@ -106,25 +104,10 @@ fn prepare(args: &RunArgs, style: &Style) -> Result<(Vec<(PathBuf, Spec)>, exec:
         return Err(ERROR);
     }
 
-    let mut bins = BTreeMap::new();
-    for path in &args.bins {
-        if !path.is_file() {
-            return Err(error(&format!(
-                "--bin {} : fichier introuvable",
-                path.display()
-            )));
-        }
-        let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
-            return Err(error(&format!(
-                "--bin {} : nom de fichier illisible",
-                path.display()
-            )));
-        };
-        let absolute = std::path::absolute(path).unwrap_or_else(|_| path.clone());
-        bins.insert(name.to_owned(), absolute);
-    }
+    let cli = resolve_cli(&args.cli)
+        .map_err(|e| error(&format!("--cli {} : {e}", args.cli.display())))?;
     let options = exec::Options {
-        bins,
+        cli,
         timeout: Duration::from_secs(args.timeout),
     };
     Ok((specs, options))
@@ -172,7 +155,10 @@ fn run(args: &RunArgs, stop_at_first: bool, style: &Style) -> u8 {
                         println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
                     }
                     println!("  {} {}", style.red("✗"), test.name);
-                    println!("      {}", style.dim(&format!("$ {}", test.when)));
+                    println!(
+                        "      {}",
+                        style.dim(&format!("$ {}", command_line(&options, test)))
+                    );
                     for failure in failures {
                         for line in failure.lines() {
                             println!("      {line}");
@@ -381,6 +367,50 @@ fn load_all(files: &[PathBuf], style: &Style) -> (Vec<(PathBuf, Spec)>, usize) {
         }
     }
     (specs, invalid)
+}
+
+/// Chemin absolu du CLI testé.
+///
+/// Un nom seul (`pimo`) est cherché dans le PATH, comme le ferait un shell ;
+/// tout autre chemin (`./pimo`, `target/debug/pimo`) désigne un fichier.
+fn resolve_cli(cli: &Path) -> Result<PathBuf, String> {
+    if cli.components().count() > 1 || cli.is_absolute() {
+        return if cli.is_file() {
+            Ok(std::path::absolute(cli).unwrap_or_else(|_| cli.to_path_buf()))
+        } else {
+            Err("fichier introuvable".into())
+        };
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join(cli);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+        if cfg!(windows) && cli.extension().is_none() {
+            let exe = candidate.with_extension("exe");
+            if exe.is_file() {
+                return Ok(exe);
+            }
+        }
+    }
+    Err("introuvable dans le PATH".into())
+}
+
+/// Ligne de commande affichée dans les rapports : `pimo --seed 1`.
+fn command_line(options: &exec::Options, test: &spec::Test) -> String {
+    let name = options
+        .cli
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let args = shlex::try_join(test.when.iter().map(String::as_str))
+        .unwrap_or_else(|_| test.when.join(" "));
+    if args.is_empty() {
+        name
+    } else {
+        format!("{name} {args}")
+    }
 }
 
 /// Liste les fichiers de spec, triés par chemin : c'est l'ordre d'implémentation.

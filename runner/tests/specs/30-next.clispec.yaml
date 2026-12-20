@@ -8,21 +8,19 @@ tests:
           name: b
           tests:
             - name: second échec
-              when: clispec
               then:
                 exit: 0
         00-a.clispec.yaml: |
           name: a
           tests:
             - name: réussi
-              when: clispec --version
+              when: [--version]
               then:
                 exit: 0
             - name: premier échec
-              when: clispec
               then:
                 exit: 0
-    when: clispec next
+    when: [next, --cli, __CLISPEC__]
     then:
       exit: 1
       stdout:
@@ -35,8 +33,8 @@ tests:
           name: a
           tests:
             - name: t
-              when: clispec --version
-    when: clispec next
+              when: [--version]
+    when: [next, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: |
