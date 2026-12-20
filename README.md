@@ -56,6 +56,7 @@ clispec next spec/ --cli target/debug/wcl      # affiche seulement le prochain t
 clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus laissés vides
 clispec run spec/ --cli target/debug/wcl --runs 10   # relance chaque test 10 fois
 clispec run spec/ --cli target/debug/wcl --junit rapport.xml   # rapport JUnit pour la CI
+clispec run spec/ --cli target/debug/wcl --summary resume.md   # résumé Markdown (ajouté au fichier)
 ```
 
 `--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
@@ -95,7 +96,11 @@ Les binaires (Linux x86_64 et aarch64, Windows) sont publiés dans les
 
 `clispec run --junit rapport.xml` écrit aussi un rapport JUnit XML (une spec par
 `testsuite`, un test par `testcase`, les attendus à remplir en `skipped`), que
-GitHub, GitLab ou Jenkins savent afficher.
+GitLab ou Jenkins savent afficher.
+
+`clispec run --summary resume.md` ajoute à la fin du fichier un résumé Markdown :
+un tableau par spec, puis chaque échec avec sa commande et son diff. Sur GitHub
+Actions, avec `--summary "$GITHUB_STEP_SUMMARY"`, il s'affiche sur la page du job.
 
 Sur GitHub Actions, l'action du dépôt télécharge le binaire de clispec, vérifie
 son empreinte et lance les specs :
@@ -108,6 +113,7 @@ son empreinte et lance les specs :
     specs: spec                 # fichiers ou dossiers de specs (défaut : spec)
     junit: rapport-clispec.xml  # facultatif
     runs: "3"                   # facultatif : détecte les tests instables
+    summary: "true"             # défaut : résumé sur la page du job
 ```
 
 L'action télécharge la version de clispec qui correspond à son tag

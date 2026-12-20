@@ -5,6 +5,7 @@ mod exec;
 mod fill;
 mod junit;
 mod spec;
+mod summary;
 
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -54,6 +55,10 @@ struct RunCommand {
     /// Écrit aussi un rapport JUnit XML dans ce fichier (pour la CI).
     #[arg(long, value_name = "FICHIER")]
     junit: Option<PathBuf>,
+    /// Ajoute un résumé Markdown à la fin de ce fichier
+    /// (par exemple `$GITHUB_STEP_SUMMARY` sur GitHub Actions).
+    #[arg(long, value_name = "FICHIER")]
+    summary: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -78,8 +83,14 @@ fn main() -> ExitCode {
     let style = Style::detect();
     let code = match cli.command {
         Command::Validate { paths } => validate(&paths, &style),
-        Command::Run(cmd) => run(&cmd.args, false, cmd.junit.as_deref(), &style),
-        Command::Next(args) => run(&args, true, None, &style),
+        Command::Run(cmd) => {
+            let reports = Reports {
+                junit: cmd.junit.as_deref(),
+                summary: cmd.summary.as_deref(),
+            };
+            run(&cmd.args, false, &reports, &style)
+        }
+        Command::Next(args) => run(&args, true, &Reports::default(), &style),
         Command::Fill(args) => fill(&args, &style),
     };
     ExitCode::from(code)
@@ -118,7 +129,14 @@ fn prepare(args: &RunArgs, style: &Style) -> Result<(Vec<(PathBuf, Spec)>, exec:
     Ok((specs, options))
 }
 
-fn run(args: &RunArgs, stop_at_first: bool, junit: Option<&Path>, style: &Style) -> u8 {
+/// Rapports demandés en plus de l'affichage.
+#[derive(Default)]
+struct Reports<'a> {
+    junit: Option<&'a Path>,
+    summary: Option<&'a Path>,
+}
+
+fn run(args: &RunArgs, stop_at_first: bool, reports: &Reports, style: &Style) -> u8 {
     let (specs, options) = match prepare(args, style) {
         Ok(prepared) => prepared,
         Err(code) => return code,
@@ -136,9 +154,10 @@ fn run(args: &RunArgs, stop_at_first: bool, junit: Option<&Path>, style: &Style)
         for test in &spec.tests {
             let start = std::time::Instant::now();
             let verdict = judge(test, &options, runs);
-            if junit.is_some() {
+            if reports.junit.is_some() || reports.summary.is_some() {
                 cases.push(junit::Case {
                     name: test.name.clone(),
+                    command: command_line(&options, test),
                     seconds: start.elapsed().as_secs_f64(),
                     verdict: verdict.clone(),
                 });
@@ -194,10 +213,15 @@ fn run(args: &RunArgs, stop_at_first: bool, junit: Option<&Path>, style: &Style)
         });
     }
 
-    if let Some(path) = junit
+    if let Some(path) = reports.junit
         && let Err(e) = junit::write(path, &suites)
     {
         return error(&format!("--junit {} : {e}", path.display()));
+    }
+    if let Some(path) = reports.summary
+        && let Err(e) = summary::append(path, &suites)
+    {
+        return error(&format!("--summary {} : {e}", path.display()));
     }
 
     if stop_at_first {

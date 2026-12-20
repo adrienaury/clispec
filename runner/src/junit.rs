@@ -11,6 +11,8 @@ use crate::check::Verdict;
 /// Un test exécuté.
 pub struct Case {
     pub name: String,
+    /// Commande lancée, telle qu'affichée dans les rapports (`outil -l`).
+    pub command: String,
     pub seconds: f64,
     pub verdict: Verdict,
 }
@@ -130,16 +132,19 @@ mod tests {
             cases: vec![
                 Case {
                     name: "passe".into(),
+                    command: "outil".into(),
                     seconds: 0.01,
                     verdict: Verdict::Pass,
                 },
                 Case {
                     name: "à remplir".into(),
+                    command: "outil".into(),
                     seconds: 0.02,
                     verdict: Verdict::Pending(vec!["stdout".into()]),
                 },
                 Case {
                     name: "échoue & \"cite\"".into(),
+                    command: "outil".into(),
                     seconds: 0.03,
                     verdict: Verdict::Fail(vec![
                         "exit : attendu 0, obtenu 1".into(),

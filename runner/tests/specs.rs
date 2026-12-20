@@ -62,7 +62,18 @@ fn own_specs() {
     let dir = tempfile::tempdir().unwrap();
     let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("runner/tests/specs");
     copy_with_bin(&specs, dir.path(), &quoted);
-    check(clispec().arg("run").arg(dir.path()).arg("--cli").arg(bin()));
+    let mut command = clispec();
+    // Lancé depuis la copie : les rapports affichent `20-run.clispec.yaml`,
+    // pas le chemin du répertoire temporaire.
+    command
+        .current_dir(dir.path())
+        .args(["run", ".", "--cli"])
+        .arg(bin());
+    // Sur GitHub Actions, le résumé des specs s'affiche sur la page du job.
+    if let Some(summary) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+        command.arg("--summary").arg(summary);
+    }
+    check(&mut command);
 }
 
 #[test]

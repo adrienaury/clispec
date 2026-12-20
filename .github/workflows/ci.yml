@@ -105,6 +105,8 @@ jobs:
           specs: .github/action-test
           junit: rapport.xml
           runs: "2"
+      # Le résumé, écrit dans le $GITHUB_STEP_SUMMARY propre à l'étape précédente,
+      # se lit sur la page du job : une étape suivante ne peut pas le relire.
       - name: Le rapport JUnit existe
         shell: bash
         run: grep -q '<testsuites name="clispec" tests="2" failures="0"' rapport.xml
@@ -114,6 +116,7 @@ jobs:
           version: v0.2.0
           cli: target/debug/cli-factice${{ matrix.exe }}
           specs: .github/action-test
+          summary: "false"
 
   # Check unique à déclarer comme requis dans la protection de main.
   ci:

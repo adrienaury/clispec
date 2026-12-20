@@ -294,3 +294,26 @@ tests:
     then:
       exit: 2
       stderr: { regex: '^erreur : --junit dossier-absent/rapport.xml : ' }
+
+  - name: --summary ajoute un résumé Markdown à la fin du fichier
+    given:
+      files:
+        resume.md: |
+          ## Étape précédente
+        a.clispec.yaml: |
+          name: Rapport
+          tests:
+            - name: réussi
+              when: [--stdout, ok]
+              then:
+                stdout: ok
+            - name: échoue
+              when: [--exit, "3"]
+              then:
+                exit: 0
+    when: [run, --cli, __CLI_FACTICE__, --summary, resume.md]
+    then:
+      exit: 1
+      files:
+        resume.md:
+          regex: '(?s)^## Étape précédente\n### ❌ clispec : 1 réussi\(s\), 1 échoué\(s\), 0 à remplir, sur 2\n\n\| Spec \| Réussis \| Échoués \| À remplir \|\n.*\| ❌ `a\.clispec\.yaml` — Rapport \| 1 \| 1 \| 0 \|\n.*<summary><code>a\.clispec\.yaml</code> — échoue</summary>\n\n```\n\$ cli-factice --exit 3\nexit : attendu 0, obtenu 3\n```'
