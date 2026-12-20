@@ -17,6 +17,12 @@ inputs:
     description: Fichier où écrire le rapport JUnit XML (vide pour ne pas en écrire).
     required: false
     default: ""
+  summary:
+    description: >-
+      Ajoute le résumé des tests à la page du job (« true » ou « false » ;
+      clispec 0.2.2 et plus).
+    required: false
+    default: "true"
   runs:
     description: Nombre d'exécutions par test, pour détecter les tests instables (clispec 0.2.1 et plus).
     required: false
@@ -111,6 +117,7 @@ runs:
         INPUT_JUNIT: ${{ inputs.junit }}
         INPUT_RUNS: ${{ inputs.runs }}
         INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
       run: |
         set -euo pipefail
         read -r -a specs <<< "$INPUT_SPECS"
@@ -118,4 +125,7 @@ runs:
         if [ -n "$INPUT_RUNS" ]; then args+=(--runs "$INPUT_RUNS"); fi
         if [ -n "$INPUT_TIMEOUT" ]; then args+=(--timeout "$INPUT_TIMEOUT"); fi
         if [ -n "$INPUT_JUNIT" ]; then args+=(--junit "$INPUT_JUNIT"); fi
+        if [ "$INPUT_SUMMARY" = true ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          args+=(--summary "$GITHUB_STEP_SUMMARY")
+        fi
         "$CLISPEC" "${args[@]}"

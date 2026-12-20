@@ -105,15 +105,18 @@ jobs:
           specs: .github/action-test
           junit: rapport.xml
           runs: "2"
-      - name: Le rapport JUnit existe
+      - name: Le rapport JUnit et le résumé existent
         shell: bash
-        run: grep -q '<testsuites name="clispec" tests="2" failures="0"' rapport.xml
+        run: |
+          grep -q '<testsuites name="clispec" tests="2" failures="0"' rapport.xml
+          grep -q '### ✅ clispec : 2 réussi(s)' "$GITHUB_STEP_SUMMARY"
       - name: Action avec une release téléchargée
         uses: ./
         with:
           version: v0.2.0
           cli: target/debug/cli-factice${{ matrix.exe }}
           specs: .github/action-test
+          summary: "false"
 
   # Check unique à déclarer comme requis dans la protection de main.
   ci:
