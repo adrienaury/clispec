@@ -7,6 +7,12 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.2.2](https://github.com/adrienaury/clispec/compare/v0.2.1...v0.2.2) - 2026-12-20
+
+### Added
+
+- *(runner)* Ajouter un résumé Markdown des tests pour la page du job ([#14](https://github.com/adrienaury/clispec/pull/14))
+
 ## [0.2.1](https://github.com/adrienaury/clispec/compare/v0.2.0...v0.2.1) - 2026-12-20
 
 ### Added
