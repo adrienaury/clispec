@@ -11,13 +11,6 @@ use serde_json::Value;
 
 use crate::spec::{Test, relative_path};
 
-/// Variables héritées de l'hôte ; tout le reste vient de `given.env`.
-#[cfg(not(windows))]
-const INHERITED: &[&str] = &["PATH"];
-/// Sous Windows, beaucoup de programmes échouent sans ces variables système.
-#[cfg(windows)]
-const INHERITED: &[&str] = &["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC"];
-
 /// Réglages d'exécution communs à tous les tests.
 pub struct Options {
     /// Chemin absolu du CLI testé.
@@ -32,8 +25,19 @@ pub struct Outcome {
     pub code: Option<i32>,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
-    /// Contenu des fichiers cités dans `then.files` ; `None` s'ils n'existent pas.
-    pub files: BTreeMap<String, Option<Vec<u8>>>,
+    /// État des fichiers cités dans `then.files`.
+    pub files: BTreeMap<String, FileState>,
+}
+
+/// État d'un fichier du répertoire de test après l'exécution.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileState {
+    /// Le fichier n'existe pas.
+    Absent,
+    /// Contenu du fichier.
+    Content(Vec<u8>),
+    /// Le chemin mène hors du répertoire du test (lien symbolique) : il n'est pas lu.
+    Outside,
 }
 
 /// Lance la commande d'un test. Une erreur signifie que le test n'a pas pu s'exécuter.
@@ -51,15 +55,11 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
     command
         .args(&test.when)
         .current_dir(dir.path())
+        // Rien n'est hérité de l'hôte : tout l'environnement vient de `given.env`.
         .env_clear()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for name in INHERITED {
-        if let Some(value) = std::env::var_os(name) {
-            command.env(name, value);
-        }
-    }
     for (name, value) in &test.given.env {
         command.env(name, env_value(value));
     }
@@ -120,13 +120,63 @@ fn drain(mut pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
 fn read_files<'a>(
     dir: &Path,
     names: impl Iterator<Item = &'a String>,
-) -> BTreeMap<String, Option<Vec<u8>>> {
+) -> BTreeMap<String, FileState> {
+    let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     names
-        .map(|name| {
-            let content = relative_path(name)
-                .ok()
-                .and_then(|path| std::fs::read(dir.join(path)).ok());
-            (name.clone(), content)
-        })
+        .map(|name| (name.clone(), read_file(&root, name)))
         .collect()
+}
+
+/// Lit un fichier du répertoire de test, sans jamais suivre un lien qui en sort.
+fn read_file(root: &Path, name: &str) -> FileState {
+    let Ok(path) = relative_path(name) else {
+        return FileState::Outside;
+    };
+    let path = root.join(path);
+    if std::fs::symlink_metadata(&path).is_err() {
+        return FileState::Absent;
+    }
+    match path.canonicalize() {
+        Ok(real) if real.starts_with(root) => match std::fs::read(&real) {
+            Ok(content) => FileState::Content(content),
+            Err(_) => FileState::Absent,
+        },
+        // Lien cassé ou qui sort du répertoire du test.
+        _ => FileState::Outside,
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::spec::parse;
+
+    fn options(cli: &str) -> Options {
+        Options {
+            cli: PathBuf::from(cli),
+            timeout: Duration::from_secs(10),
+        }
+    }
+
+    #[test]
+    fn host_environment_is_never_inherited() {
+        // Le processus de test a au moins PATH : rien d'autre que A et B ne doit passer.
+        let spec =
+            parse("name: x\ntests:\n  - name: t\n    given:\n      env: { A: 1, B: texte }\n")
+                .unwrap();
+        let outcome = run(&spec.tests[0], &options("/usr/bin/env")).unwrap();
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), "A=1\nB=texte\n");
+    }
+
+    #[test]
+    fn symlinks_leaving_the_test_directory_are_not_read() {
+        let spec = parse(
+            "name: x\ntests:\n  - name: t\n    when: [-c, 'ln -s /etc/passwd dehors; ln -s cible dedans; echo x > cible']\n    then:\n      files:\n        dehors: x\n        dedans: x\n        absent: x\n",
+        )
+        .unwrap();
+        let outcome = run(&spec.tests[0], &options("/bin/sh")).unwrap();
+        assert_eq!(outcome.files["dehors"], FileState::Outside);
+        assert_eq!(outcome.files["dedans"], FileState::Content(b"x\n".to_vec()));
+        assert_eq!(outcome.files["absent"], FileState::Absent);
+    }
 }

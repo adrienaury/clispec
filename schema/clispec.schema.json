@@ -43,7 +43,7 @@
         },
         "env": {
           "type": "object",
-          "description": "Variables d'environnement.",
+          "description": "Variables d'environnement : les seules que reçoit le CLI testé, rien n'est hérité de l'hôte.",
           "additionalProperties": { "type": ["string", "number", "boolean"] }
         }
       }

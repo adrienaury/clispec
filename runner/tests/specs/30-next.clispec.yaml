@@ -20,7 +20,7 @@ tests:
             - name: premier échec
               then:
                 exit: 0
-    when: [next, --cli, clispec]
+    when: [next, --cli, __CLISPEC__]
     then:
       exit: 1
       stdout:
@@ -34,7 +34,7 @@ tests:
           tests:
             - name: t
               when: [--version]
-    when: [next, --cli, clispec]
+    when: [next, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: |

@@ -24,10 +24,10 @@ une vulnérabilité.
 Sont en revanche considérés comme des vulnérabilités :
 
 - un fichier écrit ou lu en dehors du répertoire temporaire d'un test à partir
-  de `given.files` ou `then.files` (chemin absolu, `..`, lien symbolique) ;
-- une variable d'environnement de l'hôte transmise à la commande testée alors
-  qu'elle ne figure ni parmi les variables héritées (`PATH`, et sous Windows
-  les variables système) ni dans `given.env` ;
+  de `given.files` ou `then.files` (chemin absolu, `..`, lien symbolique, y
+  compris un lien créé par le CLI testé) ;
+- une variable d'environnement de l'hôte transmise au CLI testé : il ne doit
+  recevoir que celles de `given.env` ;
 - un répertoire temporaire de test laissé sur le disque après l'exécution ;
 - un programme autre que le CLI désigné par `--cli` lancé à partir d'une spec ;
 - une commande exécutée par `clispec validate`, qui ne doit jamais rien lancer.

@@ -1,24 +1,31 @@
-//! Exécute les specs de clispec (`tests/specs/`) avec le binaire compilé,
+//! Exécute les specs de clispec (`runner/tests/specs/`) avec le binaire compilé,
 //! et vérifie que les specs d'exemple du dépôt sont valides.
+//!
+//! Le CLI testé par ces specs est clispec lui-même. Quand une spec lance un
+//! `clispec run` imbriqué, celui-ci doit recevoir le chemin du binaire par
+//! `--cli` : aucun PATH n'est transmis aux tests. Ces specs écrivent donc
+//! `__CLISPEC__`, que ce harnais remplace par le chemin absolu du binaire dans
+//! une copie des fichiers.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// Marque remplacée par le chemin absolu du binaire testé.
+const PLACEHOLDER: &str = "__CLISPEC__";
 
 /// Binaire testé : celui de `CLISPEC_BIN` s'il est défini (binaire de release
 /// dans la CI), sinon celui que cargo vient de compiler.
-fn clispec() -> Command {
+fn bin() -> PathBuf {
     let bin = std::env::var_os("CLISPEC_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_clispec")));
-    // Les specs lancent `clispec` par son nom : le binaire compilé passe en tête du PATH.
-    let mut paths = vec![bin.parent().unwrap().to_path_buf()];
-    paths.extend(std::env::split_paths(
-        &std::env::var_os("PATH").unwrap_or_default(),
-    ));
-    let mut command = Command::new(bin);
+    std::path::absolute(&bin).unwrap_or(bin)
+}
+
+fn clispec() -> Command {
+    let mut command = Command::new(bin());
     command
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .env("PATH", std::env::join_paths(paths).unwrap())
         .env("NO_COLOR", "1");
     command
 }
@@ -31,10 +38,29 @@ fn check(command: &mut Command) {
     println!("{stdout}");
 }
 
+/// Copie `from` dans `to` en remplaçant la marque par `bin` (chaîne YAML entre guillemets).
+fn copy_with_bin(from: &Path, to: &Path, bin: &str) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_with_bin(&entry.path(), &target, bin);
+        } else {
+            let text = std::fs::read_to_string(entry.path()).unwrap();
+            std::fs::write(target, text.replace(PLACEHOLDER, bin)).unwrap();
+        }
+    }
+}
+
 #[test]
 fn own_specs() {
-    // Le CLI testé par ces specs est clispec lui-même, trouvé dans le PATH.
-    check(clispec().args(["run", "runner/tests/specs", "--cli", "clispec"]));
+    let bin = bin();
+    let quoted = serde_json::to_string(&bin.to_string_lossy()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("runner/tests/specs");
+    copy_with_bin(&specs, dir.path(), &quoted);
+    check(clispec().arg("run").arg(dir.path()).arg("--cli").arg(&bin));
 }
 
 #[test]

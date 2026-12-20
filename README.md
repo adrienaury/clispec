@@ -3,8 +3,9 @@
 Spécifier le comportement d'une application en ligne de commande avec un DSL
 simple, lisible par les humains comme par les agents de code.
 
-Un test, c'est un **état initial** (`stdin`, fichiers, environnement), une
-**commande** et des **attendus** (code retour, `stdout`, `stderr`, fichiers).
+Un test, c'est un **état initial** (`stdin`, fichiers, environnement), les
+**arguments** passés au CLI testé et des **attendus** (code retour, `stdout`,
+`stderr`, fichiers).
 
 ```yaml
 name: wcl
@@ -56,13 +57,17 @@ clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus
 ```
 
 `--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
-seul, cherché dans le `PATH` (`wcl`). Chaque test le lance avec les arguments
-de son `when`, sans shell.
+seul, cherché dans le `PATH` de la session qui lance clispec (`wcl`). Chaque test
+le lance avec les arguments de son `when`, sans shell.
 
 Les fichiers `*.clispec.yaml` sont cherchés récursivement et exécutés dans
 l'ordre alphabétique de leurs chemins : un préfixe numérique (`00-`, `10-`…)
 fixe l'ordre d'implémentation. Chaque test s'exécute dans un répertoire
-temporaire vide, avec un environnement vide hormis `PATH` et `given.env`.
+temporaire vide, et **rien n'est hérité de l'environnement de l'hôte** : le CLI
+testé reçoit exactement les variables de `given.env`, pas même `PATH`. Si le CLI
+lance d'autres programmes par leur nom ou a besoin d'un répertoire temporaire,
+la spec déclare `PATH`, `TMPDIR`… dans `given.env` : ce sont des frontières
+comme les autres.
 
 `clispec fill` sert aux sorties qu'on ne peut pas écrire à la main, comme celles
 d'un générateur pseudo-aléatoire à graine fixée. On laisse l'attendu vide

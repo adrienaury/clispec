@@ -15,7 +15,7 @@ tests:
       stderr: { contains: "Usage:" }
 
   - name: aucun fichier de spec trouvé
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 2
       stdout: ""

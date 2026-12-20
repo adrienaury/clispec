@@ -2,6 +2,7 @@ name: Exécution des tests
 description: |
   clispec run exécute les tests dans l'ordre et compare les sorties.
   Les specs testées lancent clispec lui-même, seul programme portable garanti.
+  __CLISPEC__ est remplacé par le chemin du binaire (voir runner/tests/specs.rs).
 tests:
   - name: un test qui passe
     given:
@@ -15,7 +16,7 @@ tests:
                 exit: 0
                 stdout: { contains: clispec }
                 stderr: ""
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: { contains: "1 réussi(s), 0 échoué(s), 0 à remplir, sur 1" }
@@ -30,7 +31,7 @@ tests:
               when: [--version]
               then:
                 stdout: "autre chose\n"
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 1
       stdout:
@@ -45,7 +46,7 @@ tests:
             - name: t
               then:
                 exit: 0
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 1
       stdout: { contains: "exit : attendu 0, obtenu 2" }
@@ -60,7 +61,7 @@ tests:
               when: [--version]
               then:
                 stdout:
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: { contains: "0 échoué(s), 1 à remplir" }
@@ -82,7 +83,7 @@ tests:
                 files:
                   in/a.txt: "x\n"
                   absent.txt:
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: { contains: "1 réussi(s)" }
@@ -91,7 +92,7 @@ tests:
     given:
       files:
         a.clispec.yaml: "name: a\ntests: []\n"
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 2
       stdout: ""
@@ -107,7 +108,7 @@ tests:
               when: [validate, "un fichier"]
               then:
                 exit: 0
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 1
       stdout: { contains: "$ clispec validate 'un fichier'" }
@@ -150,7 +151,7 @@ tests:
           tests:
             - name: t
               when: sh -c 'echo ok'
-    when: [run, --cli, clispec]
+    when: [run, --cli, __CLISPEC__]
     then:
       exit: 2
       stderr: { contains: "/tests/0/when" }

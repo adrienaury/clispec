@@ -16,7 +16,7 @@ tests:
                 exit: 2
                 stdout: ~
                 stderr:   # à remplir
-    when: [fill, --cli, clispec]
+    when: [fill, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: |
@@ -49,7 +49,7 @@ tests:
               then:
                 exit: 0
                 stderr:
-    when: [fill, --cli, clispec]
+    when: [fill, --cli, __CLISPEC__]
     then:
       exit: 1
       stdout: { contains: "le test échoue déjà, rien n'est rempli" }
@@ -64,7 +64,7 @@ tests:
           tests:
             - name: t
               when: [--version]
-    when: [fill, --cli, clispec]
+    when: [fill, --cli, __CLISPEC__]
     then:
       exit: 0
       stdout: |
@@ -74,7 +74,7 @@ tests:
     given:
       files:
         a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
-    when: [fill, --cli, clispec, --runs, "0"]
+    when: [fill, --cli, __CLISPEC__, --runs, "0"]
     then:
       exit: 2
       stderr: { contains: "--runs" }
