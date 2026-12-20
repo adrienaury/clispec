@@ -10,6 +10,7 @@ readme = "README.md"
 keywords = ["cli", "testing", "specification", "tdd", "yaml"]
 categories = ["command-line-utilities", "development-tools::testing"]
 publish = false
+default-run = "clispec"
 # Le paquet est à la racine du monorepo : release-plz tient compte de tous les
 # commits (DSL, schéma, exemples), pas seulement de ceux du runner.
 include = ["runner/**", "schema/**", "README.md", "CHANGELOG.md", "LICENSE-*"]
@@ -17,6 +18,14 @@ include = ["runner/**", "schema/**", "README.md", "CHANGELOG.md", "LICENSE-*"]
 [[bin]]
 name = "clispec"
 path = "runner/src/main.rs"
+
+# CLI de test, piloté par ses arguments, lancé par les specs imbriquées de
+# runner/tests/specs/. Il n'est ni empaqueté ni publié.
+[[bin]]
+name = "cli-factice"
+path = "runner/tests/cli-factice/main.rs"
+test = false
+doc = false
 
 # Specs de clispec lui-même (runner/tests/specs/) et validité des exemples.
 [[test]]

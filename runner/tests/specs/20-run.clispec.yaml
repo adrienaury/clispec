@@ -1,8 +1,9 @@
 name: Exécution des tests
 description: |
   clispec run exécute les tests dans l'ordre et compare les sorties.
-  Les specs testées lancent clispec lui-même, seul programme portable garanti.
-  __CLISPEC__ est remplacé par le chemin du binaire (voir runner/tests/specs.rs).
+  Les specs exécutées lancent cli-factice, un CLI de test piloté par ses
+  arguments ; __CLI_FACTICE__ est remplacé par son chemin (voir
+  runner/tests/specs.rs).
 tests:
   - name: un test qui passe
     given:
@@ -10,32 +11,36 @@ tests:
         a.clispec.yaml: |
           name: a
           tests:
-            - name: version
-              when: [--version]
+            - name: t
+              when: [--stdout, "bonjour\n"]
               then:
                 exit: 0
-                stdout: { contains: clispec }
+                stdout: "bonjour\n"
                 stderr: ""
-    when: [run, --cli, __CLISPEC__]
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
-      stdout: { contains: "1 réussi(s), 0 échoué(s), 0 à remplir, sur 1" }
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
 
-  - name: un écart exact est montré sous forme de diff
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+
+  - name: un écart exact est montré sous forme de diff, avec la commande lancée
     given:
       files:
         a.clispec.yaml: |
           name: a
           tests:
-            - name: version
-              when: [--version]
+            - name: t
+              when: [--stdout, "bonjour\n", --stderr, "un mot"]
               then:
-                stdout: "autre chose\n"
-    when: [run, --cli, __CLISPEC__]
+                stdout: "autre\n"
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
       stdout:
-        regex: '(?s)✗ version.*-autre chose\n.*\+clispec .*0 réussi\(s\), 1 échoué\(s\)'
+        regex: "(?s)✗ t\n      \\$ cli-factice --stdout '.*' --stderr 'un mot'\n.*-autre\n.*\\+bonjour\n.*0 réussi\\(s\\), 1 échoué\\(s\\)"
 
   - name: un code retour inattendu est signalé
     given:
@@ -44,29 +49,72 @@ tests:
           name: a
           tests:
             - name: t
+              when: [--exit, "3"]
               then:
                 exit: 0
-    when: [run, --cli, __CLISPEC__]
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout: { contains: "exit : attendu 0, obtenu 2" }
+      stdout: { contains: "exit : attendu 0, obtenu 3" }
 
-  - name: un attendu vide est à remplir, sans faire échouer
+  - name: contains et regex
     given:
       files:
         a.clispec.yaml: |
           name: a
           tests:
             - name: t
-              when: [--version]
+              when: [--stderr, "erreur : fichier manquant\n", --exit, "2"]
               then:
-                stdout:
-    when: [run, --cli, __CLISPEC__]
+                exit: 2
+                stdout: ""
+                stderr: { contains: manquant }
+            - name: u
+              when: [--stderr, "erreur : fichier manquant\n"]
+              then:
+                stderr: { regex: '^erreur : \w+' }
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
-      stdout: { contains: "0 échoué(s), 1 à remplir" }
+      stdout: { contains: "2 réussi(s), 0 échoué(s)" }
 
-  - name: fichiers présents, absents, et environnement vide
+  - name: l'entrée standard est transmise
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given:
+                stdin: "a\nb\n"
+              when: [--stdin]
+              then:
+                stdout: "a\nb\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: { contains: "1 réussi(s)" }
+
+  - name: le CLI ne reçoit que les variables de given.env
+    given:
+      env:
+        NE_DOIT_PAS_PASSER: hôte
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given:
+                env: { A: "1", B: texte }
+              when: [--env]
+              then:
+                stdout: "A=1\nB=texte\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: { contains: "1 réussi(s)" }
+
+  - name: fichiers donnés, écrits et absents
     given:
       files:
         a.clispec.yaml: |
@@ -76,42 +124,57 @@ tests:
               given:
                 files:
                   in/a.txt: "x\n"
-                env:
-                  NO_COLOR: 1
-              when: [--version]
+              when: [--write, out.txt, "2\n"]
               then:
                 files:
                   in/a.txt: "x\n"
+                  out.txt: "2\n"
                   absent.txt:
-    when: [run, --cli, __CLISPEC__]
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
       stdout: { contains: "1 réussi(s)" }
 
-  - name: une spec invalide empêche toute exécution
-    given:
-      files:
-        a.clispec.yaml: "name: a\ntests: []\n"
-    when: [run, --cli, __CLISPEC__]
-    then:
-      exit: 2
-      stdout: ""
-      stderr: { contains: "aucun test exécuté" }
-
-  - name: --cli désigne le CLI testé, et les rapports affichent sa commande
+  - name: un fichier écrit alors qu'il ne devrait pas exister
     given:
       files:
         a.clispec.yaml: |
           name: a
           tests:
             - name: t
-              when: [validate, "un fichier"]
+              when: [--write, out.txt, x]
               then:
-                exit: 0
-    when: [run, --cli, __CLISPEC__]
+                files:
+                  out.txt:
+                  manquant.txt: x
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout: { contains: "$ clispec validate 'un fichier'" }
+      stdout:
+        regex: "(?s)fichier manquant.txt : absent\n.*fichier out.txt : ne devrait pas exister\n"
+
+  - name: un délai dépassé arrête le CLI et fait échouer le test
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--sleep, "5"]
+    when: [run, --cli, __CLI_FACTICE__, --timeout, "1"]
+    then:
+      exit: 1
+      stdout: { contains: "délai dépassé (1 s), processus arrêté" }
+
+  - name: une spec invalide empêche toute exécution
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests: []\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: { contains: "aucun test exécuté" }
 
   - name: un nom seul est cherché dans le PATH
     given:
@@ -151,7 +214,7 @@ tests:
           tests:
             - name: t
               when: sh -c 'echo ok'
-    when: [run, --cli, __CLISPEC__]
+    when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 2
       stderr: { contains: "/tests/0/when" }

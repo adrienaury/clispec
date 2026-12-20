@@ -2,16 +2,17 @@
 //! et vérifie que les specs d'exemple du dépôt sont valides.
 //!
 //! Le CLI testé par ces specs est clispec lui-même. Quand une spec lance un
-//! `clispec run` imbriqué, celui-ci doit recevoir le chemin du binaire par
-//! `--cli` : aucun PATH n'est transmis aux tests. Ces specs écrivent donc
-//! `__CLISPEC__`, que ce harnais remplace par le chemin absolu du binaire dans
-//! une copie des fichiers.
+//! `clispec run` imbriqué, celui-ci exécute `cli-factice`, un CLI de test
+//! piloté par ses arguments (`runner/tests/cli-factice/`). Aucun PATH n'est
+//! transmis aux tests et le chemin du binaire dépend de la machine : ces specs
+//! écrivent donc `__CLI_FACTICE__`, que ce harnais remplace par le chemin
+//! absolu de `cli-factice` dans une copie des fichiers.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Marque remplacée par le chemin absolu du binaire testé.
-const PLACEHOLDER: &str = "__CLISPEC__";
+/// Marque remplacée par le chemin absolu de `cli-factice`.
+const PLACEHOLDER: &str = "__CLI_FACTICE__";
 
 /// Binaire testé : celui de `CLISPEC_BIN` s'il est défini (binaire de release
 /// dans la CI), sinon celui que cargo vient de compiler.
@@ -55,12 +56,13 @@ fn copy_with_bin(from: &Path, to: &Path, bin: &str) {
 
 #[test]
 fn own_specs() {
-    let bin = bin();
-    let quoted = serde_json::to_string(&bin.to_string_lossy()).unwrap();
+    let fake = PathBuf::from(env!("CARGO_BIN_EXE_cli-factice"));
+    let fake = std::path::absolute(&fake).unwrap_or(fake);
+    let quoted = serde_json::to_string(&fake.to_string_lossy()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("runner/tests/specs");
     copy_with_bin(&specs, dir.path(), &quoted);
-    check(clispec().arg("run").arg(dir.path()).arg("--cli").arg(&bin));
+    check(clispec().arg("run").arg(dir.path()).arg("--cli").arg(bin()));
 }
 
 #[test]

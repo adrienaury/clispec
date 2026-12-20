@@ -10,19 +10,19 @@ tests:
           # commentaire conservé
           name: a
           tests:
-            - name: chemin absent
-              when: [validate, absent]
+            - name: sorties
+              when: [--stdout, "a\nb\n", --exit, "2"]
               then:
                 exit: 2
                 stdout: ~
                 stderr:   # à remplir
-    when: [fill, --cli, __CLISPEC__]
+    when: [fill, --cli, __CLI_FACTICE__]
     then:
       exit: 0
       stdout: |
         a.clispec.yaml — a
-          ✓ chemin absent : stdout rempli
-          ✓ chemin absent : stderr rempli
+          ✓ sorties : stdout rempli
+          ✓ sorties : stderr rempli
 
         2 attendu(s) rempli(s), 0 refusé(s)
       files:
@@ -30,13 +30,14 @@ tests:
           # commentaire conservé
           name: a
           tests:
-            - name: chemin absent
-              when: [validate, absent]
+            - name: sorties
+              when: [--stdout, "a\nb\n", --exit, "2"]
               then:
                 exit: 2
-                stdout: ""
-                stderr: |
-                  erreur : absent : introuvable
+                stdout: |
+                  a
+                  b
+                stderr: ""
 
   - name: un test qui échoue déjà n'est pas rempli
     given:
@@ -45,16 +46,33 @@ tests:
           name: a
           tests:
             - name: t
-              when: [validate, absent]
+              when: [--exit, "2"]
               then:
                 exit: 0
                 stderr:
-    when: [fill, --cli, __CLISPEC__]
+    when: [fill, --cli, __CLI_FACTICE__]
     then:
       exit: 1
       stdout: { contains: "le test échoue déjà, rien n'est rempli" }
       files:
         a.clispec.yaml: *failing
+
+  - name: une sortie qui change d'une exécution à l'autre n'est pas remplie
+    given:
+      files:
+        a.clispec.yaml: &unstable |
+          name: a
+          tests:
+            - name: t
+              when: [--random]
+              then:
+                stdout:
+    when: [fill, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: { contains: "stdout : sortie différente d'une exécution à l'autre, rien n'est rempli" }
+      files:
+        a.clispec.yaml: *unstable
 
   - name: rien à remplir
     given:
@@ -63,8 +81,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: [--version]
-    when: [fill, --cli, __CLISPEC__]
+    when: [fill, --cli, __CLI_FACTICE__]
     then:
       exit: 0
       stdout: |
@@ -74,7 +91,7 @@ tests:
     given:
       files:
         a.clispec.yaml: "name: a\ntests:\n  - name: t\n"
-    when: [fill, --cli, __CLISPEC__, --runs, "0"]
+    when: [fill, --cli, __CLI_FACTICE__, --runs, "0"]
     then:
       exit: 2
       stderr: { contains: "--runs" }

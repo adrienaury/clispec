@@ -8,19 +8,20 @@ tests:
           name: b
           tests:
             - name: second échec
+              when: [--exit, "1"]
               then:
                 exit: 0
         00-a.clispec.yaml: |
           name: a
           tests:
             - name: réussi
-              when: [--version]
               then:
                 exit: 0
             - name: premier échec
+              when: [--exit, "1"]
               then:
                 exit: 0
-    when: [next, --cli, __CLISPEC__]
+    when: [next, --cli, __CLI_FACTICE__]
     then:
       exit: 1
       stdout:
@@ -33,8 +34,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: [--version]
-    when: [next, --cli, __CLISPEC__]
+    when: [next, --cli, __CLI_FACTICE__]
     then:
       exit: 0
       stdout: |
