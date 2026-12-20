@@ -7,9 +7,39 @@
 | `docs/` | conception du DSL | `dsl` |
 | `schema/` | JSON Schema du format `*.clispec.yaml` | `schema` |
 | `examples/` | specs d'exemple | `examples` |
-| `runner/` (à venir) | runner en Rust | `runner` |
+| `runner/` | runner en Rust et ses specs | `runner` |
 | `skills/` (à venir) | skills pour agents de code | `skills` |
 | `editor/` (à venir) | éditeur web statique | `editor` |
+
+## Environnement
+
+La toolchain est épinglée dans `rust-toolchain.toml` : `rustup` l'installe
+automatiquement au premier appel de `cargo`. La version minimale prise en
+charge (MSRV) est la `rust-version` de `Cargo.toml`, vérifiée par la CI.
+
+Le paquet Cargo est à la racine du dépôt et ses sources sont dans `runner/`.
+release-plz tient ainsi compte de tous les commits, y compris ceux qui ne
+touchent que le DSL, le schéma ou les exemples.
+
+Avant d'ouvrir une PR :
+
+```sh
+cargo fmt --all
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+cargo deny --all-features check   # si cargo-deny est installé
+```
+
+## Tests
+
+Le comportement de clispec est lui-même spécifié en clispec, dans
+`runner/tests/specs/`. `cargo test` les exécute avec le binaire compilé,
+et vérifie que les specs de `examples/` sont valides.
+
+```sh
+cargo test --test specs                                   # specs de clispec et exemples
+CLISPEC_BIN=target/release/clispec cargo test --test specs   # avec un autre binaire
+```
 
 ## Workflow de PR
 
@@ -76,24 +106,37 @@ En 0.x, une rupture fait monter la mineure.
 ## Release
 
 Aucune version n'est saisie à la main. Le changelog et les versions sont gérés
-par [release-plz](https://release-plz.dev), comme pour kspectrum. Sa
-configuration arrivera avec la crate du runner, dont il lit la version dans
-`Cargo.toml` :
+par [release-plz](https://release-plz.dev), comme pour kspectrum :
 
 1. À chaque push sur `main`, release-plz ouvre ou met à jour la PR
    `chore: release vX.Y.Z` (version dans `Cargo.toml`, `CHANGELOG.md`).
 2. On relit et retouche le changelog dans cette PR, puis on la fusionne.
-3. release-plz crée le tag `vX.Y.Z`, qui déclenche la publication de la release.
+   Tant qu'une version n'est pas prête, cette PR reste ouverte sans être fusionnée.
+3. release-plz crée le tag `vX.Y.Z`, qui déclenche `release.yml` : vérification
+   de la version et du changelog, compilation des cibles, suite de tests rejouée
+   sur chaque binaire, archives, `SHA256SUMS`, attestation de provenance et
+   release GitHub.
 
 ## Réglages du dépôt (administrateurs)
 
 Ces réglages se font dans l'interface GitHub ; ils ne sont pas versionnés.
 
-**Règles de branche (ruleset sur `main`)** : PR obligatoire, check requis
-`pr-title`, historique linéaire, pas de push direct ni de force-push.
+**GitHub App de release.** Un tag ou une PR créés avec `GITHUB_TOKEN` ne
+déclenchent aucun workflow, d'où une App dédiée (celle de kspectrum convient) :
+
+1. Installer l'App sur ce dépôt, avec les permissions de dépôt *Contents* et
+   *Pull requests* en lecture-écriture.
+2. Ajouter les secrets d'Actions `RELEASE_APP_CLIENT_ID` (Client ID de l'App)
+   et `RELEASE_APP_PRIVATE_KEY` (contenu de la clé privée).
+
+**Règles de branche (ruleset sur `main`)** : PR obligatoire, checks requis
+`ci` et `pr-title`, historique linéaire, pas de push direct ni de force-push.
 
 **Fusion** (Settings → General → Pull Requests) : squash uniquement, avec
 « Default commit message » réglé sur *Pull request title*.
+
+**Tags (ruleset sur `v*`)** : création, mise à jour et suppression restreintes,
+avec en liste de contournement l'App de release et le rôle administrateur.
 
 **Actions** (Settings → Actions → General) : *Workflow permissions* en lecture
 seule par défaut ; chaque workflow déclare les permissions dont il a besoin.

@@ -53,6 +53,10 @@ tests:
    on écrit explicitement `sh -c '…'`.
 7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
    (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
+8. `regex` cherche une correspondance n'importe où dans la sortie : on ancre
+   avec `^` et `$`, et `(?m)` les fait porter sur chaque ligne.
+9. YAML 1.2 : seuls `true` et `false` sont des booléens (`name: yes` reste un
+   texte), et une clé en double est une erreur.
 
 ```yaml
 then:
@@ -117,6 +121,9 @@ attendu `stdout` ou `stderr` est vide (`stdout:` sans valeur) et y écrit la
 sortie obtenue. Il exécute chaque test deux fois et refuse de remplir si la
 sortie change. Les fichiers ne sont pas concernés : dans `then.files`, une
 valeur vide signifie « ce fichier ne doit pas exister ».
+
+En attendant `clispec fill` (pas encore disponible), `clispec run` signale ces
+tests comme « à remplir » sans les faire échouer.
 
 ## Hors périmètre de la v1
 

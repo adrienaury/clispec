@@ -1,0 +1,128 @@
+name: Exécution des tests
+description: |
+  clispec run exécute les tests dans l'ordre et compare les sorties.
+  Les specs testées lancent clispec lui-même, seul programme portable garanti.
+tests:
+  - name: un test qui passe
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: version
+              when: clispec --version
+              then:
+                exit: 0
+                stdout: { contains: clispec }
+                stderr: ""
+    when: clispec run
+    then:
+      exit: 0
+      stdout: { contains: "1 réussi(s), 0 échoué(s), 0 à remplir, sur 1" }
+
+  - name: un écart exact est montré sous forme de diff
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: version
+              when: clispec --version
+              then:
+                stdout: "autre chose\n"
+    when: clispec run
+    then:
+      exit: 1
+      stdout:
+        regex: '(?s)✗ version.*-autre chose\n.*\+clispec .*0 réussi\(s\), 1 échoué\(s\)'
+
+  - name: un code retour inattendu est signalé
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: clispec
+              then:
+                exit: 0
+    when: clispec run
+    then:
+      exit: 1
+      stdout: { contains: "exit : attendu 0, obtenu 2" }
+
+  - name: un attendu vide est à remplir, sans faire échouer
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: clispec --version
+              then:
+                stdout:
+    when: clispec run
+    then:
+      exit: 0
+      stdout: { contains: "0 échoué(s), 1 à remplir" }
+
+  - name: fichiers présents, absents, et environnement vide
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given:
+                files:
+                  in/a.txt: "x\n"
+                env:
+                  NO_COLOR: 1
+              when: clispec --version
+              then:
+                files:
+                  in/a.txt: "x\n"
+                  absent.txt:
+    when: clispec run
+    then:
+      exit: 0
+      stdout: { contains: "1 réussi(s)" }
+
+  - name: une commande introuvable fait échouer le test
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: commande-qui-n-existe-pas
+    when: clispec run
+    then:
+      exit: 1
+      stdout: { contains: "impossible de lancer « commande-qui-n-existe-pas »" }
+
+  - name: une spec invalide empêche toute exécution
+    given:
+      files:
+        a.clispec.yaml: "name: a\ntests: []\n"
+    when: clispec run
+    then:
+      exit: 2
+      stdout: ""
+      stderr: { contains: "aucun test exécuté" }
+
+  - name: --bin remplace la commande du même nom
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: autre --version
+              then:
+                exit: 0
+    when: clispec run a.clispec.yaml --bin autre
+    then:
+      exit: 2
+      stderr: |
+        erreur : --bin autre : fichier introuvable

@@ -1,0 +1,262 @@
+//! Lecture et validation des fichiers `*.clispec.yaml`.
+
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+
+/// JSON Schema du format, partagé avec l'éditeur et les agents.
+const SCHEMA: &str = include_str!("../../schema/clispec.schema.json");
+
+/// Un fichier de spec chargé et validé.
+#[derive(Debug, Deserialize)]
+pub struct Spec {
+    pub name: String,
+    #[allow(dead_code)] // lu par l'éditeur et les agents, pas par le runner
+    #[serde(default)]
+    pub description: Option<String>,
+    pub tests: Vec<Test>,
+}
+
+/// Un test : état initial, commande, attendus.
+#[derive(Debug, Deserialize)]
+pub struct Test {
+    pub name: String,
+    #[serde(default)]
+    pub given: Given,
+    pub when: String,
+    #[serde(default)]
+    pub then: Then,
+}
+
+/// État initial d'un test.
+#[derive(Debug, Default, Deserialize)]
+pub struct Given {
+    #[serde(default)]
+    pub stdin: Option<String>,
+    #[serde(default)]
+    pub files: BTreeMap<String, String>,
+    #[serde(default)]
+    pub env: BTreeMap<String, Value>,
+}
+
+/// Attendus d'un test. Un canal absent n'est pas vérifié.
+#[derive(Debug, Default, Deserialize)]
+pub struct Then {
+    #[serde(default)]
+    pub exit: Option<i32>,
+    /// `None` : non vérifié ; `Some(None)` : à remplir par `clispec fill`.
+    #[serde(default, deserialize_with = "present")]
+    pub stdout: Option<Option<Text>>,
+    #[serde(default, deserialize_with = "present")]
+    pub stderr: Option<Option<Text>>,
+    /// `None` : le fichier ne doit pas exister.
+    #[serde(default)]
+    pub files: BTreeMap<String, Option<Text>>,
+}
+
+/// Texte attendu.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum Text {
+    /// Égalité exacte.
+    Exact(String),
+    /// La sortie contient ce texte.
+    Contains { contains: String },
+    /// La sortie correspond à l'expression régulière.
+    Regex { regex: String },
+}
+
+/// Distingue une clé absente (`None`) d'une clé de valeur nulle (`Some(None)`).
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+/// Charge un fichier et renvoie la spec, ou la liste de ses erreurs.
+pub fn load(path: &Path) -> Result<Spec, Vec<String>> {
+    let text = std::fs::read_to_string(path).map_err(|e| vec![format!("lecture : {e}")])?;
+    parse(&text)
+}
+
+/// Analyse le contenu d'un fichier de spec.
+pub fn parse(text: &str) -> Result<Spec, Vec<String>> {
+    // YAML 1.2 : seuls true et false sont des booléens (`name: y` reste un texte),
+    // et une clé en double est une erreur plutôt qu'un écrasement silencieux.
+    let mut options = serde_saphyr::Options::default();
+    options.strict_booleans = true;
+    options.duplicate_keys = serde_saphyr::DuplicateKeyPolicy::Error;
+    let value: Value = serde_saphyr::from_str_with_options(text, options)
+        .map_err(|e| vec![format!("YAML invalide : {e}")])?;
+
+    let errors: Vec<String> = validator()
+        .iter_errors(&value)
+        .map(|e| {
+            let at = e.instance_path().to_string();
+            let at = if at.is_empty() { "/".to_owned() } else { at };
+            format!("{at} : {e}")
+        })
+        .collect();
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+
+    let spec: Spec = serde_json::from_value(value).map_err(|e| vec![e.to_string()])?;
+    let errors = check(&spec);
+    if errors.is_empty() {
+        Ok(spec)
+    } else {
+        Err(errors)
+    }
+}
+
+fn validator() -> &'static jsonschema::Validator {
+    static VALIDATOR: OnceLock<jsonschema::Validator> = OnceLock::new();
+    VALIDATOR.get_or_init(|| {
+        let schema: Value = serde_json::from_str(SCHEMA).expect("schéma JSON embarqué valide");
+        jsonschema::validator_for(&schema).expect("schéma embarqué compilable")
+    })
+}
+
+/// Règles que le JSON Schema n'exprime pas.
+fn check(spec: &Spec) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (i, test) in spec.tests.iter().enumerate() {
+        let at = format!("/tests/{i}");
+        match shlex::split(&test.when) {
+            None => errors.push(format!(
+                "{at}/when : guillemets non fermés dans « {} »",
+                test.when
+            )),
+            Some(argv) if argv.is_empty() => errors.push(format!("{at}/when : commande vide")),
+            Some(_) => {}
+        }
+        for name in test.given.files.keys() {
+            if let Err(e) = relative_path(name) {
+                errors.push(format!("{at}/given/files/{name} : {e}"));
+            }
+        }
+        for (name, expected) in &test.then.files {
+            if let Err(e) = relative_path(name) {
+                errors.push(format!("{at}/then/files/{name} : {e}"));
+            }
+            if let Some(text) = expected {
+                check_text(text, &format!("{at}/then/files/{name}"), &mut errors);
+            }
+        }
+        for (channel, expected) in [("stdout", &test.then.stdout), ("stderr", &test.then.stderr)] {
+            if let Some(Some(text)) = expected {
+                check_text(text, &format!("{at}/then/{channel}"), &mut errors);
+            }
+        }
+    }
+    errors
+}
+
+fn check_text(text: &Text, at: &str, errors: &mut Vec<String>) {
+    if let Text::Regex { regex } = text
+        && let Err(e) = regex::Regex::new(regex)
+    {
+        errors.push(format!("{at}/regex : expression invalide : {e}"));
+    }
+}
+
+/// Un chemin de fichier doit rester dans le répertoire du test.
+pub fn relative_path(name: &str) -> Result<PathBuf, String> {
+    if name.is_empty() {
+        return Err("chemin vide".into());
+    }
+    if name.ends_with('/') || name.ends_with('\\') {
+        return Err("un chemin de fichier ne se termine pas par /".into());
+    }
+    let path = PathBuf::from(name);
+    for component in path.components() {
+        match component {
+            Component::Normal(_) | Component::CurDir => {}
+            _ => {
+                return Err(
+                    "le chemin doit être relatif et rester dans le répertoire du test".into(),
+                );
+            }
+        }
+    }
+    Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minimal_spec() {
+        let spec = parse("name: x\ntests:\n  - name: t\n    when: echo hi\n").unwrap();
+        assert_eq!(spec.tests[0].when, "echo hi");
+        assert!(spec.tests[0].then.stdout.is_none());
+    }
+
+    #[test]
+    fn null_stdout_is_pending_and_null_file_is_absent() {
+        let spec = parse(
+            "name: x\ntests:\n  - name: t\n    when: a\n    then:\n      stdout:\n      files:\n        f.txt:\n",
+        )
+        .unwrap();
+        let then = &spec.tests[0].then;
+        assert!(matches!(then.stdout, Some(None)));
+        assert!(then.files["f.txt"].is_none());
+    }
+
+    #[test]
+    fn matchers() {
+        let spec = parse(
+            "name: x\ntests:\n  - name: t\n    when: a\n    then:\n      stdout: { contains: b }\n      stderr: { regex: '^c' }\n",
+        )
+        .unwrap();
+        let then = &spec.tests[0].then;
+        assert!(matches!(then.stdout, Some(Some(Text::Contains { .. }))));
+        assert!(matches!(then.stderr, Some(Some(Text::Regex { .. }))));
+    }
+
+    #[test]
+    fn unknown_keyword_is_rejected() {
+        let errors =
+            parse("name: x\ntests:\n  - name: t\n    when: a\n    expect: {}\n").unwrap_err();
+        assert!(errors[0].starts_with("/tests/0"), "{errors:?}");
+    }
+
+    #[test]
+    fn invalid_regex_and_paths_are_rejected() {
+        let errors = parse(
+            "name: x\ntests:\n  - name: t\n    when: a\n    given:\n      files:\n        ../x: a\n    then:\n      stdout: { regex: '(' }\n",
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 2, "{errors:?}");
+    }
+
+    #[test]
+    fn unclosed_quote_is_rejected() {
+        let errors = parse("name: x\ntests:\n  - name: t\n    when: \"a 'b\"\n").unwrap_err();
+        assert!(errors[0].contains("guillemets"), "{errors:?}");
+    }
+
+    #[test]
+    fn yaml_1_2_booleans_and_duplicate_keys() {
+        let spec = parse("name: y\ntests:\n  - name: on\n    when: a\n").unwrap();
+        assert_eq!(spec.name, "y");
+        assert_eq!(spec.tests[0].name, "on");
+        let errors = parse("name: x\nname: z\ntests: []\n").unwrap_err();
+        assert!(errors[0].starts_with("YAML invalide"), "{errors:?}");
+    }
+
+    #[test]
+    fn relative_paths() {
+        assert!(relative_path("a/b.txt").is_ok());
+        assert!(relative_path("/etc/passwd").is_err());
+        assert!(relative_path("a/../../b").is_err());
+        assert!(relative_path("dir/").is_err());
+    }
+}

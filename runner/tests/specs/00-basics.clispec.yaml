@@ -1,0 +1,31 @@
+name: Lancement de base
+description: Version, usage et absence de spec.
+tests:
+  - name: --version affiche le nom et la version
+    when: clispec --version
+    then:
+      exit: 0
+      stdout: { regex: '^clispec \d+\.\d+\.\d+\n$' }
+      stderr: ""
+
+  - name: sans commande, affiche l'usage et sort en erreur
+    when: clispec
+    then:
+      exit: 2
+      stdout: ""
+      stderr: { contains: "Usage:" }
+
+  - name: aucun fichier de spec trouvé
+    when: clispec run
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        erreur : aucun fichier *.clispec.yaml trouvé
+
+  - name: chemin introuvable
+    when: clispec validate absent
+    then:
+      exit: 2
+      stderr: |
+        erreur : absent : introuvable
