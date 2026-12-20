@@ -1,0 +1,61 @@
+name: Validation du format
+description: clispec validate vérifie les fichiers par rapport au JSON Schema.
+tests:
+  - name: un fichier valide
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: echo
+    when: clispec validate
+    then:
+      exit: 0
+      stdout: |
+        1 fichier(s) valide(s)
+
+  - name: un mot-clé inconnu est signalé avec son emplacement
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: echo
+              expect: {}
+    when: clispec validate a.clispec.yaml
+    then:
+      exit: 1
+      stdout: ""
+      stderr: { regex: "/tests/0 : .*'expect'" }
+
+  - name: les fichiers sont cherchés dans les sous-dossiers, sauf les dossiers cachés
+    given:
+      files:
+        spec/10-x/a.clispec.yaml: "name: a\ntests:\n  - name: t\n    when: echo\n"
+        spec/00-y.clispec.yaml: "name: b\ntests:\n  - name: t\n    when: echo\n"
+        spec/.cache/c.clispec.yaml: "invalide"
+        spec/notes.yaml: "invalide"
+    when: clispec validate spec
+    then:
+      exit: 0
+      stdout: |
+        2 fichier(s) valide(s)
+
+  - name: yes et on restent des textes (YAML 1.2)
+    given:
+      files:
+        a.clispec.yaml: "name: yes\ntests:\n  - name: on\n    when: echo\n"
+    when: clispec validate a.clispec.yaml
+    then:
+      exit: 0
+
+  - name: une clé en double est refusée
+    given:
+      files:
+        a.clispec.yaml: "name: a\nname: b\ntests:\n  - name: t\n    when: echo\n"
+    when: clispec validate a.clispec.yaml
+    then:
+      exit: 1
+      stderr: { contains: "YAML invalide" }

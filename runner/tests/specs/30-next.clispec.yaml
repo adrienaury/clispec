@@ -1,0 +1,43 @@
+name: Prochain test à faire passer
+description: clispec next n'affiche que le premier test en échec, pour avancer en TDD.
+tests:
+  - name: affiche seulement le premier échec, dans l'ordre des fichiers
+    given:
+      files:
+        10-b.clispec.yaml: |
+          name: b
+          tests:
+            - name: second échec
+              when: clispec
+              then:
+                exit: 0
+        00-a.clispec.yaml: |
+          name: a
+          tests:
+            - name: réussi
+              when: clispec --version
+              then:
+                exit: 0
+            - name: premier échec
+              when: clispec
+              then:
+                exit: 0
+    when: clispec next
+    then:
+      exit: 1
+      stdout:
+        regex: '(?s)^Prochain test à faire passer :.*✗ premier échec.*1 test\(s\) passent avant celui-ci, sur 3\.\n$'
+
+  - name: tout passe
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: clispec --version
+    when: clispec next
+    then:
+      exit: 0
+      stdout: |
+        Tous les tests passent (1).
