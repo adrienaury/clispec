@@ -1,0 +1,15 @@
+name: Test de l'action GitHub
+description: Specs minimales lancées par le job « action » de la CI, sur cli-factice.
+tests:
+  - name: le CLI testé écrit sur stdout
+    when: [--stdout, "ok\n"]
+    then:
+      exit: 0
+      stdout: "ok\n"
+      stderr: ""
+
+  - name: le code retour est vérifié
+    when: [--exit, "3"]
+    then:
+      exit: 3
+      stdout: ""
