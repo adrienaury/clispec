@@ -26,6 +26,7 @@ tests:
 | Dossier | Contenu |
 |---|---|
 | `docs/` | conception du DSL ([schema-design.md](docs/schema-design.md)) |
+| `CONTRIBUTING.md` | conventions de commit, versions, release |
 | `schema/` | JSON Schema du format `*.clispec.yaml` |
 | `examples/` | specs d'exemple (PIMO) |
 
