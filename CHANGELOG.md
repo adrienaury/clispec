@@ -6,3 +6,12 @@ Le format suit [Keep a Changelog 1.1.0](https://keepachangelog.com/fr/1.1.0/)
 et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.1.0](https://github.com/adrienaury/clispec/releases/tag/v0.1.0) - 2026-12-20
+
+### Added
+
+- *(dsl)* DSL de spécification de CLI : un test décrit un état initial (`given` : stdin, fichiers, environnement), une commande (`when`) et des attendus (`then` : code retour, stdout, stderr, fichiers). Comparaison exacte par défaut, avec `contains` et `regex` ; specs ordonnées par leur arborescence ([fbb0bb3](https://github.com/adrienaury/clispec/commit/fbb0bb3))
+- *(schema)* JSON Schema du format `*.clispec.yaml` ([fbb0bb3](https://github.com/adrienaury/clispec/commit/fbb0bb3))
+- *(examples)* Specs d'exemple pour PIMO, rangées par thème dans l'ordre d'implémentation ([fbb0bb3](https://github.com/adrienaury/clispec/commit/fbb0bb3))
+- *(runner)* Runner `clispec` : `validate` vérifie le format, `run` exécute les tests dans l'ordre des chemins (répertoire temporaire, environnement vide, diff des écarts, `--bin`, `--timeout`), `next` affiche le prochain test à faire passer ([#2](https://github.com/adrienaury/clispec/pull/2))
