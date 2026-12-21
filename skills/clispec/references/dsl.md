@@ -3,7 +3,7 @@
 Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
 `schema/clispec.schema.json` dans le dépôt clispec ; `clispec validate` l'applique.
 
-## Les 20 mots-clés
+## Les 21 mots-clés
 
 | Niveau | Mot-clé | Valeur |
 |---|---|---|
@@ -17,6 +17,7 @@ Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
 | given | `stdin` | texte |
 | given | `files` | chemin relatif → contenu texte |
 | given | `env` | nom → valeur (texte, nombre ou booléen) |
+| given | `uncontrolled` | `random` ou `clock` → raison : frontière que le test ne contrôle pas |
 | then | `exit` | entier de 0 à 255 |
 | then | `stdout` | texte attendu, ou vide (à remplir) |
 | then | `stderr` | texte attendu, ou vide (à remplir) |
@@ -25,7 +26,7 @@ Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
 | valeur | `regex` | `{ regex: '…' }` : la sortie correspond à l'expression |
 | valeur | `template` | `{ template: "…" }` : identique au modèle, aux variables `{{nom}}` près |
 | then | `vars` | nom → `{ regex: '…' }` : domaine de chaque variable des modèles |
-| variable | `varies` | `true` : la valeur peut changer d'une exécution à l'autre |
+| variable | `varies` | `random`, `clock` ou une liste : la valeur dépend de ces frontières non contrôlées et peut changer d'une exécution à l'autre |
 | variable | `distinct` | `true` : valeur différente de toute autre variable `distinct` |
 
 Aucun autre mot-clé n'est accepté : une faute de frappe (`expect:` au lieu de
@@ -112,10 +113,32 @@ then:
 - Une variable a **une seule valeur dans tout le test** (stdout, stderr,
   fichiers). Deux variables différentes peuvent avoir la même valeur, sauf si
   elles sont toutes deux `distinct: true`.
-- La valeur est **stable d'une exécution à l'autre**, sauf `varies: true`
-  (réservé aux valeurs vraiment libres : UUID sans graine). `run` et `next`
-  exécutent au moins deux fois un test qui a une variable stable.
+- La valeur est **stable d'une exécution à l'autre**, sauf si la variable cite une
+  frontière non contrôlée (`varies`, ci-dessous). `run` et `next` exécutent au
+  moins deux fois un test qui a une variable stable.
 - Pas de variable partagée entre tests.
+
+## Frontières non contrôlées
+
+Toute frontière est contrôlée par `given`, ou déclarée non contrôlée avec une
+raison :
+
+```yaml
+given:
+  uncontrolled:
+    random: "jeton de sécurité : une graine serait une faille"
+then:
+  vars:
+    jeton: { regex: "[A-Za-z0-9_-]{43}", varies: random }
+  stdout: { template: "{{jeton}}\n" }
+```
+
+- Deux frontières seulement : `random` et `clock`. La raison est obligatoire.
+- `varies` cite une frontière déclarée, ou plusieurs : `varies: [clock, random]`.
+  Une frontière citée sans être déclarée, ou déclarée sans servir, rend la spec
+  invalide. `varies: true` n'existe pas.
+- `run` et `validate` comptent ces dérogations ; `--strict` les refuse, sauf
+  celles admises par `--allow <frontière>`.
 
 ## Attendus « à remplir » : vecteurs de référence
 

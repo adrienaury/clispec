@@ -347,7 +347,7 @@ mod tests {
     fn var(regex: &str) -> Var {
         Var {
             regex: regex.into(),
-            varies: false,
+            varies: Vec::new(),
             distinct: false,
         }
     }

@@ -11,16 +11,16 @@ use std::path::Path;
 use crate::check::Verdict;
 use crate::junit::Suite;
 
-/// Ajoute le résumé à la fin de `path` (le fichier est créé s'il n'existe pas).
-pub fn append(path: &Path, suites: &[Suite]) -> std::io::Result<()> {
+/// Ajoute le résumé, avec le bilan des dérogations, à la fin de `path` (le fichier est créé s'il n'existe pas).
+pub fn append(path: &Path, suites: &[Suite], derogations: Option<&str>) -> std::io::Result<()> {
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)?;
-    file.write_all(render(suites).as_bytes())
+    file.write_all(render(suites, derogations).as_bytes())
 }
 
-fn render(suites: &[Suite]) -> String {
+fn render(suites: &[Suite], derogations: Option<&str>) -> String {
     let tally = |suite: &Suite| {
         suite
             .cases
@@ -63,6 +63,10 @@ fn render(suites: &[Suite]) -> String {
             );
         }
         out.push('\n');
+    }
+
+    if let Some(line) = derogations {
+        let _ = writeln!(out, "{line}\n");
     }
 
     let failures: Vec<_> = suites
@@ -141,7 +145,11 @@ mod tests {
                 )],
             },
         ];
-        let md = render(&suites);
+        let md = render(&suites, Some("Dérogations : 1 (random : 1)"));
+        assert!(
+            md.contains("|\n\nDérogations : 1 (random : 1)\n\n#### Échecs"),
+            "{md}"
+        );
         assert!(
             md.starts_with("### ❌ clispec : 1 réussi(s), 1 échoué(s), 1 à remplir, sur 3\n"),
             "{md}"
@@ -173,7 +181,7 @@ mod tests {
             file: "a.clispec.yaml".into(),
             cases: vec![case("ok", Verdict::Pass)],
         }];
-        let md = render(&suites);
+        let md = render(&suites, None);
         assert!(
             md.starts_with("### ✅ clispec : 1 réussi(s), 0 échoué(s), 0 à remplir, sur 1"),
             "{md}"
@@ -186,7 +194,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("summary.md");
         std::fs::write(&path, "avant\n").unwrap();
-        append(&path, &[]).unwrap();
+        append(&path, &[], None).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("avant\n### ✅ clispec"), "{text}");
     }

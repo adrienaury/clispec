@@ -255,7 +255,7 @@ mod tests {
             "p".into(),
             crate::spec::Var {
                 regex: "A|B".into(),
-                varies: false,
+                varies: Vec::new(),
                 distinct: false,
             },
         );

@@ -43,7 +43,9 @@ messages d'erreur).
 - un besoin de shell ou d'un autre programme (souvent visible dans les noms ou
   descriptions) ;
 - une dépendance implicite à l'environnement de l'hôte : si le CLI a besoin de
-  `PATH`, `HOME` ou `TMPDIR`, la spec doit les déclarer dans `given.env`.
+  `PATH`, `HOME` ou `TMPDIR`, la spec doit les déclarer dans `given.env` ;
+- une dérogation (`given.uncontrolled`) dont la raison ne convainc pas : l'heure
+  ou un tirage sans enjeu de sécurité devraient plutôt être une entrée du CLI.
 
 **Attendus à remplir** : liste les `stdout:`/`stderr:` vides restants.
 

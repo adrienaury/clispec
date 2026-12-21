@@ -2,7 +2,8 @@ name: Modèles et variables
 description: |
   template compare une sortie à un modèle dont les variables {{nom}} sont
   déclarées dans then.vars. Une variable a une seule valeur dans tout le test,
-  et cette valeur est stable d'une exécution à l'autre, sauf varies: true.
+  et cette valeur est stable d'une exécution à l'autre, sauf si elle
+  cite une frontière non contrôlée (varies, voir 60-uncontrolled).
   Dans cli-factice, --random et --write-random écrivent une valeur tirée une
   fois par exécution (voir runner/tests/cli-factice/main.rs).
 tests:
@@ -145,7 +146,7 @@ tests:
     then:
       exit: 1
       stdout:
-        regex: "valeur instable : « id » vaut « [0-9-]+ » à l'exécution 1, « [0-9-]+ » à l'exécution 2 \\(déclare-la varies: true si c'est voulu\\)"
+        regex: "valeur instable : « id » vaut « [0-9-]+ » à l'exécution 1, « [0-9-]+ » à l'exécution 2 \\(contrôle la frontière dont elle dépend, ou déclare-la dans given.uncontrolled et cite-la avec varies\\)"
 
   - name: --runs 1 n'empêche pas de vérifier la stabilité
     given:
@@ -171,10 +172,11 @@ tests:
           name: a
           tests:
             - name: t
+              given: { uncontrolled: { random: identifiant libre } }
               when: [--stdout, "id=", --random, --write-random, id.txt]
               then:
                 vars:
-                  id: { regex: "[0-9-]+", varies: true }
+                  id: { regex: "[0-9-]+", varies: random }
                 stdout: { template: "id={{id}}\n" }
                 files:
                   id.txt: { template: "{{id}}" }

@@ -82,9 +82,12 @@ d'abord ses **propriétés** avec un `template` et ses `vars` (voir
 - la **même variable** partout où la même valeur doit réapparaître, y compris
   dans un fichier produit ;
 - `distinct: true` si des valeurs doivent différer (identifiants uniques) ;
-- `varies: true` seulement si la valeur est vraiment libre. Un aléa sans graine
-  est une frontière non déclarée : demande d'abord à l'utilisateur si le CLI
-  ne devrait pas exposer une graine (`--seed`, variable d'environnement).
+- si la valeur change d'une exécution à l'autre, demande d'abord à l'utilisateur
+  si le CLI ne devrait pas exposer une entrée qui la contrôle (`--seed`,
+  `SOURCE_DATE_EPOCH`…). Sinon, déclare la frontière dans `given.uncontrolled`
+  avec **la raison donnée par l'utilisateur**, et cite-la : `varies: random`.
+  Pour un aléa de sécurité (clé, jeton), c'est la bonne réponse : n'y propose
+  pas de graine.
 
 Si la reproductibilité d'une version à l'autre fait partie du contrat, ajoute
 **un test séparé** de vecteurs de référence, nommé comme tel, avec `stdout:`
@@ -109,4 +112,4 @@ comme des questions : la spec a-t-elle tort, ou l'implémentation ?
 
 Résume pour l'utilisateur : l'arborescence créée, le nombre de tests par
 fichier, les choix que tu as faits à sa place (codes retour, messages), et les
-points restés ouverts.
+points restés ouverts. Liste les frontières non contrôlées et leur raison.
