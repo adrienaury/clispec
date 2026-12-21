@@ -3,7 +3,7 @@
 Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
 `schema/clispec.schema.json` dans le dépôt clispec ; `clispec validate` l'applique.
 
-## Les 16 mots-clés
+## Les 20 mots-clés
 
 | Niveau | Mot-clé | Valeur |
 |---|---|---|
@@ -23,6 +23,10 @@ Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
 | then | `files` | chemin relatif → texte attendu, ou vide (le fichier ne doit pas exister) |
 | valeur | `contains` | `{ contains: "…" }` : la sortie contient ce texte |
 | valeur | `regex` | `{ regex: '…' }` : la sortie correspond à l'expression |
+| valeur | `template` | `{ template: "…" }` : identique au modèle, aux variables `{{nom}}` près |
+| then | `vars` | nom → `{ regex: '…' }` : domaine de chaque variable des modèles |
+| variable | `varies` | `true` : la valeur peut changer d'une exécution à l'autre |
+| variable | `distinct` | `true` : valeur différente de toute autre variable `distinct` |
 
 Aucun autre mot-clé n'est accepté : une faute de frappe (`expect:` au lieu de
 `then:`) rend le fichier invalide.
@@ -77,13 +81,49 @@ when: [--, -fichier-qui-commence-par-un-tiret]
 - Ancres pour partager un contenu entre tests : `masking.yml: &conf |` puis
   `masking.yml: *conf`.
 
-## Attendus « à remplir »
+## Modèles et variables
+
+Pour une valeur que la spec ne peut pas écrire (tirage pseudo-aléatoire,
+identifiant généré), on écrit ses propriétés avec un modèle :
+
+```yaml
+then:
+  vars:
+    toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
+    titi: *prenom
+  stdout:
+    template: |
+      {"name":"{{toto}}"}
+      {"name":"{{titi}}"}
+      {"name":"{{toto}}"}
+  files:
+    cache.jsonl:
+      template: |
+        {"key":"Toto","value":"{{toto}}"}
+```
+
+- Le modèle porte sur la **sortie entière**, comparée à l'identique hors variables.
+- Dans un modèle, `{{identifiant}}` (lettres, chiffres, `_`) est **toujours** une
+  variable ; `{{ x }}`, `{{.Name}}` ou un `{{` seul restent du texte.
+- Chaque variable est **déclarée** dans `then.vars` avec un domaine `regex`,
+  qui porte sur la valeur entière, et **utilisée** : sinon la spec est invalide.
+- Une variable a **une seule valeur dans tout le test** (stdout, stderr,
+  fichiers). Deux variables différentes peuvent avoir la même valeur, sauf si
+  elles sont toutes deux `distinct: true`.
+- La valeur est **stable d'une exécution à l'autre**, sauf `varies: true`
+  (réservé aux valeurs vraiment libres : UUID sans graine). `run` et `next`
+  exécutent au moins deux fois un test qui a une variable stable.
+- Pas de variable partagée entre tests.
+
+## Attendus « à remplir » : vecteurs de référence
 
 `stdout:` ou `stderr:` sans valeur (ou `~`) signifie « valeur à remplir ».
 `clispec run` signale le test comme « à remplir » sans le faire échouer, et
 `clispec fill` y écrit la sortie obtenue (après l'avoir vérifiée stable sur
-plusieurs exécutions). C'est réservé aux sorties qu'on ne peut pas écrire à la
-main, comme celles d'un générateur pseudo-aléatoire à graine fixée.
+plusieurs exécutions). C'est réservé aux **vecteurs de référence** : les
+valeurs exactes d'un générateur à graine fixée, quand la reproductibilité entre
+versions fait partie du contrat. Ils vont dans un test séparé, à côté du test à
+modèle qui spécifie le comportement. Un modèle n'est jamais « à remplir ».
 
 ## Exemple complet
 

@@ -72,11 +72,25 @@ Pour chaque fonctionnalité, passe en revue et propose ceux qui s'appliquent :
 
 ## 5. Sorties qu'on ne peut pas écrire à la main
 
-Pour une sortie pseudo-aléatoire à graine fixée, laisse `stdout:` vide. Une
-fois qu'une implémentation de référence existe, `clispec fill` y écrit la sortie
-obtenue, après avoir vérifié qu'elle est stable. Les valeurs ainsi fixées
-garantissent la reproductibilité d'une version à l'autre. Dis à l'utilisateur
-quels attendus restent à remplir.
+Une valeur pseudo-aléatoire ou générée ne se devine pas : l'écrire à
+l'identique, c'est recopier une implémentation, pas la spécifier. Écris
+d'abord ses **propriétés** avec un `template` et ses `vars` (voir
+[dsl.md](dsl.md#modèles-et-variables)) :
+
+- un **domaine** précis pour chaque variable (la liste des valeurs possibles,
+  le format d'un UUID…) : c'est ce qui guide l'implémenteur ;
+- la **même variable** partout où la même valeur doit réapparaître, y compris
+  dans un fichier produit ;
+- `distinct: true` si des valeurs doivent différer (identifiants uniques) ;
+- `varies: true` seulement si la valeur est vraiment libre. Un aléa sans graine
+  est une frontière non déclarée : demande d'abord à l'utilisateur si le CLI
+  ne devrait pas exposer une graine (`--seed`, variable d'environnement).
+
+Si la reproductibilité d'une version à l'autre fait partie du contrat, ajoute
+**un test séparé** de vecteurs de référence, nommé comme tel, avec `stdout:`
+vide. Une fois qu'une implémentation de référence existe, `clispec fill` y
+écrit la sortie obtenue, après avoir vérifié qu'elle est stable. Dis à
+l'utilisateur quels attendus restent à remplir.
 
 ## 6. Valider
 

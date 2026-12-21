@@ -1,11 +1,15 @@
 name: Masque randomChoice
-description: Choix pseudo-aléatoire dans une liste, stable à graine fixée.
+description: |
+  Choix pseudo-aléatoire dans une liste, stable à graine fixée.
+  Le premier test spécifie les propriétés (modèle et variables) : il se lit
+  avant toute implémentation. Le second fige des vecteurs de référence,
+  utiles seulement si la reproductibilité entre versions fait partie du contrat.
 
 tests:
-  - name: avec graine, le masquage est stable et cohérent
+  - name: avec graine, chaque valeur vient de la liste et la même entrée donne la même sortie
     given:
       files:
-        masking.yml: |
+        masking.yml: &conf |
           version: "1"
           seed: 1
           masking:
@@ -13,7 +17,7 @@ tests:
               mask:
                 randomChoice: [Mickael, Mathieu, Marcel]
               seed: { field: name }
-      stdin: |
+      stdin: &entrees |
         {"name":1}
         {"name":2}
         {"name":3}
@@ -23,6 +27,26 @@ tests:
     then:
       exit: 0
       stderr: ""
+      vars:
+        un: &prenom { regex: "Mickael|Mathieu|Marcel" }
+        deux: *prenom
+        trois: *prenom
+      stdout:
+        template: |
+          {"name":"{{un}}"}
+          {"name":"{{deux}}"}
+          {"name":"{{trois}}"}
+          {"name":"{{deux}}"}
+          {"name":"{{un}}"}
+          {"name":"{{trois}}"}
+
+  - name: vecteurs de référence, graine 1
+    given:
+      files:
+        masking.yml: *conf
+      stdin: *entrees
+    then:
+      exit: 0
       stdout: |
         {"name":"Mickael"}
         {"name":"Marcel"}

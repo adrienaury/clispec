@@ -10,10 +10,14 @@
 //! | `--stdin` | recopie l'entrée standard sur stdout |
 //! | `--env` | écrit les variables d'environnement reçues, une `NOM=valeur` par ligne, triées |
 //! | `--write CHEMIN TEXTE` | écrit TEXTE dans le fichier CHEMIN |
-//! | `--random` | écrit sur stdout une valeur différente à chaque exécution |
+//! | `--random` | écrit sur stdout la valeur aléatoire de l'exécution, suivie d'un retour à la ligne |
+//! | `--write-random CHEMIN` | écrit la valeur aléatoire de l'exécution dans le fichier CHEMIN |
 //! | `--exit-random` | s'arrête avec le code 0 ou 1, au hasard |
 //! | `--sleep SECONDES` | attend |
 //! | `--exit CODE` | s'arrête avec ce code retour |
+//!
+//! La valeur aléatoire est tirée une fois par exécution : `--random` et
+//! `--write-random` écrivent la même, qui change d'une exécution à l'autre.
 //!
 //! Sans `--exit`, le code retour est 0. Une instruction inconnue ou incomplète
 //! s'arrête avec le code 64 et un message sur stderr.
@@ -22,7 +26,17 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+/// Valeur différente à chaque exécution : horloge et numéro de processus.
+fn alea() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!("{nanos}-{}", std::process::id())
+}
+
 fn main() -> ExitCode {
+    let alea = alea();
     let mut args = std::env::args().skip(1);
     let mut out = std::io::stdout().lock();
     let mut err = std::io::stderr().lock();
@@ -52,14 +66,6 @@ fn main() -> ExitCode {
                 let text = value("--write")?;
                 std::fs::write(&path, text).map_err(|e| format!("--write {path} : {e}"))
             }),
-            "--random" => {
-                let nanos = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_nanos();
-                writeln!(out, "{nanos}-{}", std::process::id()).unwrap();
-                Ok(())
-            }
             "--exit-random" => {
                 // Pas de 100 ns : la résolution de l'horloge sous Windows.
                 let ticks = SystemTime::now()
@@ -71,6 +77,13 @@ fn main() -> ExitCode {
                 err.flush().unwrap();
                 std::process::exit((ticks % 2) as i32)
             }
+            "--random" => {
+                writeln!(out, "{alea}").unwrap();
+                Ok(())
+            }
+            "--write-random" => value("--write-random").and_then(|path| {
+                std::fs::write(&path, &alea).map_err(|e| format!("--write-random {path} : {e}"))
+            }),
             "--sleep" => value("--sleep").and_then(|v| {
                 let secs: u64 = v
                     .parse()

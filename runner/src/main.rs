@@ -6,6 +6,7 @@ mod fill;
 mod junit;
 mod spec;
 mod summary;
+mod template;
 
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -74,6 +75,7 @@ struct RunArgs {
     timeout: u64,
     /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
     /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
+    /// Un test dont une variable est stable (sans `varies`) s'exécute au moins 2 fois.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     runs: Option<u32>,
 }
@@ -142,7 +144,6 @@ fn run(args: &RunArgs, stop_at_first: bool, reports: &Reports, style: &Style) ->
         Err(code) => return code,
     };
 
-    let runs = args.runs.unwrap_or(1);
     let total: usize = specs.iter().map(|(_, spec)| spec.tests.len()).sum();
     let mut counts = Counts::default();
     let mut suites = Vec::new();
@@ -153,7 +154,7 @@ fn run(args: &RunArgs, stop_at_first: bool, reports: &Reports, style: &Style) ->
         let mut cases = Vec::new();
         for test in &spec.tests {
             let start = std::time::Instant::now();
-            let verdict = judge(test, &options, runs);
+            let verdict = judge(test, &options, args.runs);
             if reports.junit.is_some() || reports.summary.is_some() {
                 cases.push(junit::Case {
                     name: test.name.clone(),
@@ -342,43 +343,92 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
     if refused > 0 { FAILED } else { OK }
 }
 
+/// Nombre d'exécutions d'un test : celui demandé (1 par défaut), et au moins 2
+/// si une variable doit être stable, pour que cette stabilité soit vérifiée.
+fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
+    let runs = requested.unwrap_or(1);
+    if test.has_stable_vars() {
+        runs.max(2)
+    } else {
+        runs
+    }
+}
+
 /// Exécute un test `runs` fois : il échoue si une seule exécution échoue.
 ///
 /// L'échec rapporté est celui de la première exécution qui échoue, précédé du
-/// nombre d'échecs quand il y a plusieurs exécutions.
-fn judge(test: &spec::Test, options: &exec::Options, runs: u32) -> Verdict {
+/// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
+/// seulement si `--runs` est demandé). Les variables sans `varies` doivent
+/// garder la valeur de la première exécution réussie.
+fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Verdict {
+    let runs = runs_for(test, requested);
     let mut first_failure = None;
     let mut failed = 0;
     let mut pending = None;
-    for _ in 0..runs {
-        let verdict = match exec::run(test, options) {
+    let mut reference: Option<(u32, template::Bindings)> = None;
+    let mut unstable = None;
+    for run in 1..=runs {
+        let (verdict, bindings) = match exec::run(test, options) {
             Ok(outcome) => check::verdict(&test.then, &outcome),
-            Err(e) => Verdict::Fail(vec![e]),
+            Err(e) => (Verdict::Fail(vec![e]), template::Bindings::new()),
         };
         match verdict {
-            Verdict::Pass => {}
-            Verdict::Pending(channels) => pending = Some(channels),
             Verdict::Fail(failures) => {
                 failed += 1;
                 first_failure.get_or_insert(failures);
+                continue;
             }
+            Verdict::Pending(channels) => pending = Some(channels),
+            Verdict::Pass => {}
+        }
+        match &reference {
+            None => reference = Some((run, bindings)),
+            Some((first_run, first)) if unstable.is_none() => {
+                unstable = changed(test, *first_run, first, run, &bindings);
+            }
+            Some(_) => {}
         }
     }
-    match (first_failure, pending) {
-        (Some(mut failures), _) => {
-            if runs > 1 {
-                let note = if failed < runs {
-                    format!("instable : échoue {failed} fois sur {runs} exécutions")
-                } else {
-                    format!("échoue à chacune des {runs} exécutions")
-                };
-                failures.insert(0, note);
+    match (first_failure, unstable, pending) {
+        (Some(mut failures), unstable, _) => {
+            if failed < runs {
+                failures.insert(
+                    0,
+                    format!("instable : échoue {failed} fois sur {runs} exécutions"),
+                );
+            } else if runs > 1 && requested.is_some() {
+                failures.insert(0, format!("échoue à chacune des {runs} exécutions"));
             }
+            failures.extend(unstable);
             Verdict::Fail(failures)
         }
-        (None, Some(channels)) => Verdict::Pending(channels),
-        (None, None) => Verdict::Pass,
+        (None, Some(unstable), _) => Verdict::Fail(vec![unstable]),
+        (None, None, Some(channels)) => Verdict::Pending(channels),
+        (None, None, None) => Verdict::Pass,
     }
+}
+
+/// Première variable stable (sans `varies`) dont la valeur a changé entre deux exécutions.
+fn changed(
+    test: &spec::Test,
+    first_run: u32,
+    first: &template::Bindings,
+    run: u32,
+    bindings: &template::Bindings,
+) -> Option<String> {
+    test.then
+        .vars
+        .iter()
+        .filter(|(_, var)| !var.varies)
+        .find_map(|(name, _)| {
+            let (a, b) = (first.get(name)?, bindings.get(name)?);
+            (a != b).then(|| {
+                format!(
+                    "valeur instable : « {name} » vaut « {a} » à l'exécution {first_run}, \
+                     « {b} » à l'exécution {run} (déclare-la varies: true si c'est voulu)"
+                )
+            })
+        })
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.
@@ -394,7 +444,7 @@ fn outputs(
     let mut first: Option<exec::Outcome> = None;
     for _ in 0..runs {
         let outcome = exec::run(test, options)?;
-        if let Verdict::Fail(failures) = check::verdict(&test.then, &outcome) {
+        if let Verdict::Fail(failures) = check::verdict(&test.then, &outcome).0 {
             return Err(format!(
                 "le test échoue déjà, rien n'est rempli :\n{}",
                 failures.join("\n")
