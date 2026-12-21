@@ -95,6 +95,9 @@ tests:
       exit: 0
       stdout: { contains: "1 réussi(s)" }
 
+  # SystemRoot est déclaré pour que la sortie soit la même partout : sous
+  # Windows, c'est la seule variable de l'hôte transmise d'office, et une
+  # valeur de given.env la remplace.
   - name: le CLI ne reçoit que les variables de given.env
     given:
       env:
@@ -105,10 +108,10 @@ tests:
           tests:
             - name: t
               given:
-                env: { A: "1", B: texte }
+                env: { A: "1", B: texte, SystemRoot: déclaré }
               when: [--env]
               then:
-                stdout: "A=1\nB=texte\n"
+                stdout: "A=1\nB=texte\nSystemRoot=déclaré\n"
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
