@@ -1,0 +1,75 @@
+name: python sans environnement
+description: |
+  Reproduction de l'issue #18 : python lancé par clispec, avec un
+  environnement vide, puis avec SystemRoot seul.
+tests:
+  - name: démarre, sans SystemRoot
+    when: ["-c", "print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: démarre, avec SystemRoot
+    given:
+      env: { SystemRoot: 'C:\Windows' }
+    when: ["-c", "print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: ouvre un socket, sans SystemRoot
+    when: ["-c", "import socket; socket.socket(); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: ouvre un socket, avec SystemRoot
+    given:
+      env: { SystemRoot: 'C:\Windows' }
+    when: ["-c", "import socket; socket.socket(); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: tire des octets aléatoires, sans SystemRoot
+    when: ["-c", "import os; os.urandom(8); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: tire des octets aléatoires, avec SystemRoot
+    given:
+      env: { SystemRoot: 'C:\Windows' }
+    when: ["-c", "import os; os.urandom(8); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: crée un contexte TLS, sans SystemRoot
+    when: ["-c", "import ssl; ssl.create_default_context(); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: crée un contexte TLS, avec SystemRoot
+    given:
+      env: { SystemRoot: 'C:\Windows' }
+    when: ["-c", "import ssl; ssl.create_default_context(); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: lance un sous-processus, sans SystemRoot
+    when: ["-c", "import subprocess, sys; subprocess.run([sys.executable, '-c', 'pass'], check=True); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
+  - name: lance un sous-processus, avec SystemRoot
+    given:
+      env: { SystemRoot: 'C:\Windows' }
+    when: ["-c", "import subprocess, sys; subprocess.run([sys.executable, '-c', 'pass'], check=True); print('ok')"]
+    then:
+      exit: 0
+      stdout: { regex: "^ok\\r?\\n$" }
+      stderr: ""
