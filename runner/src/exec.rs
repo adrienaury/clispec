@@ -11,6 +11,9 @@ use serde_json::Value;
 
 use crate::spec::{Test, relative_path};
 
+/// Seule variable de l'hôte transmise au CLI, et seulement sous Windows.
+const SYSTEM_ROOT: &str = "SystemRoot";
+
 /// Réglages d'exécution communs à tous les tests.
 pub struct Options {
     /// Chemin absolu du CLI testé.
@@ -60,6 +63,19 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // Socle Windows : sans SystemRoot, Winsock et le générateur aléatoire du
+    // système ne s'initialisent pas (Node ne démarre pas, Python ne peut pas
+    // ouvrir de socket). C'est la seule variable transmise d'office.
+    if cfg!(windows)
+        && !test
+            .given
+            .env
+            .keys()
+            .any(|name| name.eq_ignore_ascii_case(SYSTEM_ROOT))
+        && let Some(value) = std::env::var_os(SYSTEM_ROOT)
+    {
+        command.env(SYSTEM_ROOT, value);
+    }
     for (name, value) in &test.given.env {
         command.env(name, env_value(value));
     }
@@ -178,5 +194,50 @@ mod tests {
         assert_eq!(outcome.files["dehors"], FileState::Outside);
         assert_eq!(outcome.files["dedans"], FileState::Content(b"x\n".to_vec()));
         assert_eq!(outcome.files["absent"], FileState::Absent);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use crate::spec::parse;
+
+    fn cmd() -> Options {
+        Options {
+            cli: PathBuf::from(std::env::var_os("ComSpec").expect("ComSpec de l'hôte")),
+            timeout: Duration::from_secs(10),
+        }
+    }
+
+    fn env_of(spec: &str) -> String {
+        let spec = parse(spec).unwrap();
+        let outcome = run(&spec.tests[0], &cmd()).unwrap();
+        String::from_utf8_lossy(&outcome.stdout).into_owned()
+    }
+
+    #[test]
+    fn only_system_root_is_passed_on_windows() {
+        let env = env_of("name: x\ntests:\n  - name: t\n    when: [/d, /c, set]\n");
+        let host = std::env::var("SystemRoot").unwrap();
+        assert!(env.contains(&format!("SystemRoot={host}")), "{env}");
+        // cmd crée lui-même COMSPEC, PATHEXT et PROMPT : rien d'autre ne doit passer.
+        assert!(!env.to_ascii_uppercase().contains("\nPATH="), "{env}");
+        assert!(!env.contains("USERPROFILE="), "{env}");
+    }
+
+    #[test]
+    fn given_env_overrides_system_root() {
+        let env = env_of(
+            "name: x\ntests:\n  - name: t\n    given:\n      env: { SYSTEMROOT: 'D:\\autre' }\n    when: [/d, /c, set]\n",
+        );
+        assert!(
+            env.to_ascii_uppercase().contains("SYSTEMROOT=D:\\AUTRE"),
+            "{env}"
+        );
+        assert_eq!(
+            env.to_ascii_uppercase().matches("SYSTEMROOT=").count(),
+            1,
+            "{env}"
+        );
     }
 }

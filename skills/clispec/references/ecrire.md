@@ -42,7 +42,7 @@ le CLI sera implémenté.
   (« un fichier absent est signalé sur stderr »), pas comme un identifiant.
 - **Du simple au complexe** dans chaque fichier : cas nominal, variantes, erreurs.
 - **`given` complet** : tout ce dont le CLI a besoin y figure. Rien n'est hérité
-  de l'hôte, pas même `PATH`.
+  de l'hôte, pas même `PATH` (sauf `SystemRoot` sous Windows, transmis d'office).
 - **Valeurs exactes** : écris la sortie attendue entière. Réserve `contains` et
   `regex` aux parties réellement variables, et demande-toi d'abord si elles
   devraient l'être.

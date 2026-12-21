@@ -70,7 +70,9 @@ temporaire vide, et **rien n'est hérité de l'environnement de l'hôte** : le C
 testé reçoit exactement les variables de `given.env`, pas même `PATH`. Si le CLI
 lance d'autres programmes par leur nom ou a besoin d'un répertoire temporaire,
 la spec déclare `PATH`, `TMPDIR`… dans `given.env` : ce sont des frontières
-comme les autres.
+comme les autres. Seule exception, sous Windows : `SystemRoot` est transmis avec
+sa valeur de l'hôte, sauf si `given.env` le déclare. Sans lui, beaucoup de
+programmes ne démarrent pas (Node) ou ne peuvent pas ouvrir de socket (Python).
 
 Quand une valeur ne peut pas s'écrire dans la spec (un tirage pseudo-aléatoire,
 un identifiant généré), on spécifie ses **propriétés** avec un modèle :

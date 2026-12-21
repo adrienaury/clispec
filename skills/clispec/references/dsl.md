@@ -71,6 +71,8 @@ when: [--, -fichier-qui-commence-par-un-tiret]
   même `PATH`, `HOME` ou `TMPDIR`. Si le CLI en a besoin (lancer un programme
   par son nom, écrire dans un dossier temporaire), la spec les déclare : ce sont
   des frontières comme les autres.
+  Seule exception, sous Windows : `SystemRoot` est transmis avec sa valeur de
+  l'hôte, sauf si `given.env` le déclare (socle sans lequel Node ne démarre pas).
 - Les chemins de `files` sont relatifs et restent dans le répertoire du test
   (pas de chemin absolu, pas de `..`).
 
