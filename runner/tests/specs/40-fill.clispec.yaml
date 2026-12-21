@@ -64,7 +64,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: [--random]
+              when: [--stdout, "@ALEA@\n"]
               then:
                 stdout:
     when: [fill, --cli, __CLI_FACTICE__]

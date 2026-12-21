@@ -69,7 +69,7 @@ pub struct Output<'a> {
     /// Nom de la sortie dans les messages : `stdout`, `fichier out.txt`.
     pub label: String,
     pub template: &'a str,
-    pub text: &'a str,
+    pub text: String,
 }
 
 /// Pourquoi les sorties ne correspondent pas à leurs modèles.
@@ -104,29 +104,32 @@ pub fn check(outputs: &[Output], vars: &BTreeMap<String, Var>) -> Result<Binding
         .iter()
         .map(|o| Job {
             segments: parse(o.template),
-            text: o.text,
+            text: &o.text,
         })
         .collect();
 
     // Chaque sortie seule, chaque occurrence libre : un écart ici est un écart de forme.
+    // Les valeurs trouvées servent ensuite à nommer une variable en conflit.
+    let mut free = Vec::new();
     for (i, job) in jobs.iter().enumerate() {
-        if solve(std::slice::from_ref(job), &domains, None, true)?.is_none() {
-            return Err(Mismatch::Shape {
-                output: i,
-                expected: display(outputs[i].template, outputs[i].text, &domains),
-            });
+        match solve(std::slice::from_ref(job), &domains, None)? {
+            Some(found) => free.extend(found.into_iter().map(|b| Binding { job: i, ..b })),
+            None => {
+                return Err(Mismatch::Shape {
+                    output: i,
+                    expected: display(outputs[i].template, &outputs[i].text, &domains),
+                });
+            }
         }
     }
 
-    if let Some(found) = solve(&jobs, &domains, Some(&distinct), false)? {
+    if let Some(found) = solve(&jobs, &domains, Some(&distinct))? {
         return Ok(found
             .into_iter()
-            .map(|b| (b.key, b.value.to_owned()))
+            .map(|b| (b.name.to_owned(), b.value.to_owned()))
             .collect());
     }
 
-    // Toutes les sorties ensemble, occurrences libres : on cherche la variable en conflit.
-    let free = solve(&jobs, &domains, None, true)?.unwrap_or_default();
     let mut seen: BTreeMap<&str, Vec<&Binding>> = BTreeMap::new();
     for binding in &free {
         seen.entry(binding.name).or_default().push(binding);
@@ -176,8 +179,6 @@ struct Job<'a> {
 /// Une variable liée pendant la recherche.
 #[derive(Debug, Clone)]
 struct Binding<'a> {
-    /// Clé de liaison : le nom, ou une clé propre à l'occurrence si elles sont libres.
-    key: String,
     name: &'a str,
     value: &'a str,
     job: usize,
@@ -186,19 +187,18 @@ struct Binding<'a> {
 
 /// Cherche une liaison des variables qui fait correspondre toutes les sorties.
 ///
-/// `free` : chaque occurrence de variable est indépendante (même domaine).
-/// `distinct` : variables dont les valeurs doivent différer (ignoré si `free`).
+/// `strict` : les variables dont les valeurs doivent différer (`distinct`) ;
+/// `None` : chaque occurrence de variable est libre, seul son domaine compte.
 fn solve<'a>(
     jobs: &'a [Job<'a>],
     domains: &HashMap<&str, Regex>,
-    distinct: Option<&[&str]>,
-    free: bool,
+    strict: Option<&[&str]>,
 ) -> Result<Option<Vec<Binding<'a>>>, Mismatch> {
     let mut search = Search {
         jobs,
         domains,
-        distinct: if free { &[] } else { distinct.unwrap_or(&[]) },
-        free,
+        distinct: strict.unwrap_or(&[]),
+        free: strict.is_none(),
         bindings: Vec::new(),
         budget: BUDGET,
     };
@@ -241,12 +241,12 @@ impl<'a> Search<'a, '_> {
                 }
             }
             Segment::Var(name) => {
-                let key = if self.free {
-                    format!("{name}#{job}.{segment}")
+                let bound = if self.free {
+                    None
                 } else {
-                    name.clone()
+                    self.bindings.iter().find(|b| b.name == name)
                 };
-                if let Some(bound) = self.bindings.iter().find(|b| b.key == key) {
+                if let Some(bound) = bound {
                     let value = bound.value;
                     return if text[pos..].starts_with(value) {
                         self.go(job, segment + 1, pos + value.len())
@@ -272,7 +272,6 @@ impl<'a> Search<'a, '_> {
                         continue;
                     }
                     self.bindings.push(Binding {
-                        key: key.clone(),
                         name,
                         value,
                         job,
@@ -332,7 +331,7 @@ fn display(template: &str, text: &str, domains: &HashMap<&str, Regex>) -> String
                 text: got,
             };
             let has_var = job.segments.iter().any(|s| matches!(s, Segment::Var(_)));
-            match solve(std::slice::from_ref(&job), domains, None, true) {
+            match solve(std::slice::from_ref(&job), domains, None) {
                 Ok(Some(_)) if has_var => (*got).to_owned(),
                 _ => line.to_owned(),
             }
@@ -359,11 +358,11 @@ mod tests {
             .collect()
     }
 
-    fn out<'a>(label: &str, template: &'a str, text: &'a str) -> Output<'a> {
+    fn out<'a>(label: &str, template: &'a str, text: &str) -> Output<'a> {
         Output {
             label: label.into(),
             template,
-            text,
+            text: text.into(),
         }
     }
 

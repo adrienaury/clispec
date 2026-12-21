@@ -188,17 +188,17 @@ fn check(spec: &Spec) -> Vec<String> {
             check_text(text, &format!("{at}/{place}"), &mut errors);
             if let Text::Template { template } = text {
                 for name in crate::template::names(template) {
-                    if !test.then.vars.contains_key(name) && used.insert(name.to_owned()) {
+                    // Une variable non déclarée n'est signalée qu'à sa première occurrence.
+                    if used.insert(name) && !test.then.vars.contains_key(name) {
                         errors.push(format!(
                             "{at}/{place}/template : variable {{{{{name}}}}} non déclarée dans then.vars"
                         ));
                     }
-                    used.insert(name.to_owned());
                 }
             }
         }
         for (name, var) in &test.then.vars {
-            if !used.contains(name) {
+            if !used.contains(name.as_str()) {
                 errors.push(format!(
                     "{at}/then/vars/{name} : variable utilisée dans aucun template"
                 ));

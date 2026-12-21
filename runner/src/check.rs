@@ -22,7 +22,7 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
     let mut failures = Vec::new();
     let mut pending = Vec::new();
     // Les modèles sont comparés ensemble, à la fin : leurs variables sont communes.
-    let mut templates: Vec<(String, &str, String)> = Vec::new();
+    let mut templates: Vec<template::Output> = Vec::new();
 
     if let Some(expected) = then.exit
         && outcome.code != Some(expected)
@@ -41,11 +41,11 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
         match expected {
             None => {}
             Some(None) => pending.push(channel.to_owned()),
-            Some(Some(Text::Template { template })) => templates.push((
-                channel.to_owned(),
+            Some(Some(Text::Template { template })) => templates.push(template::Output {
+                label: channel.to_owned(),
                 template,
-                String::from_utf8_lossy(actual).into_owned(),
-            )),
+                text: String::from_utf8_lossy(actual).into_owned(),
+            }),
             Some(Some(text)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(actual)) {
                     failures.push(format!("{channel} : {message}"));
@@ -65,11 +65,13 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
                 failures.push(format!("fichier {name} : ne devrait pas exister"))
             }
             (Some(_), FileState::Absent) => failures.push(format!("fichier {name} : absent")),
-            (Some(Text::Template { template }), FileState::Content(content)) => templates.push((
-                format!("fichier {name}"),
-                template,
-                String::from_utf8_lossy(content).into_owned(),
-            )),
+            (Some(Text::Template { template }), FileState::Content(content)) => {
+                templates.push(template::Output {
+                    label: format!("fichier {name}"),
+                    template,
+                    text: String::from_utf8_lossy(content).into_owned(),
+                })
+            }
             (Some(text), FileState::Content(content)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(content)) {
                     failures.push(format!("fichier {name} : {message}"));
@@ -80,14 +82,7 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
 
     let mut bindings = Bindings::new();
     if !templates.is_empty() {
-        let outputs: Vec<template::Output> = templates
-            .iter()
-            .map(|(label, template, text)| template::Output {
-                label: label.clone(),
-                template,
-                text,
-            })
-            .collect();
+        let outputs = templates;
         match template::check(&outputs, &then.vars) {
             Ok(found) => bindings = found,
             Err(Mismatch::Shape { output, expected }) => failures.push(format!(
@@ -97,7 +92,7 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
                     "ne correspond pas au modèle",
                     "modèle",
                     &expected,
-                    outputs[output].text
+                    &outputs[output].text
                 )
             )),
             Err(Mismatch::Conflict(message)) => {

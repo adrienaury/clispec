@@ -10,14 +10,13 @@
 //! | `--stdin` | recopie l'entrée standard sur stdout |
 //! | `--env` | écrit les variables d'environnement reçues, une `NOM=valeur` par ligne, triées |
 //! | `--write CHEMIN TEXTE` | écrit TEXTE dans le fichier CHEMIN |
-//! | `--random` | écrit sur stdout une valeur différente à chaque exécution |
 //! | `--exit-random` | s'arrête avec le code 0 ou 1, au hasard |
 //! | `--sleep SECONDES` | attend |
 //! | `--exit CODE` | s'arrête avec ce code retour |
 //!
-//! Dans les textes de `--stdout`, `--stderr` et `--write`, `@ALEA@` est
-//! remplacé par une valeur tirée au hasard une fois par exécution : la même
-//! partout dans l'exécution, différente d'une exécution à l'autre.
+//! Dans les arguments, `@ALEA@` est remplacé par une valeur tirée au hasard
+//! une fois par exécution : la même partout dans l'exécution, différente d'une
+//! exécution à l'autre (`--stdout "@ALEA@"` écrit une sortie instable).
 //!
 //! Sans `--exit`, le code retour est 0. Une instruction inconnue ou incomplète
 //! s'arrête avec le code 64 et un message sur stderr.
@@ -66,10 +65,6 @@ fn main() -> ExitCode {
                 let text = value("--write")?;
                 std::fs::write(&path, text).map_err(|e| format!("--write {path} : {e}"))
             }),
-            "--random" => {
-                writeln!(out, "{}", self::alea()).unwrap();
-                Ok(())
-            }
             "--exit-random" => {
                 // Pas de 100 ns : la résolution de l'horloge sous Windows.
                 let ticks = SystemTime::now()
