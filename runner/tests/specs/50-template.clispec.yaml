@@ -3,8 +3,8 @@ description: |
   template compare une sortie à un modèle dont les variables {{nom}} sont
   déclarées dans then.vars. Une variable a une seule valeur dans tout le test,
   et cette valeur est stable d'une exécution à l'autre, sauf varies: true.
-  Dans cli-factice, @ALEA@ est remplacé par une valeur tirée une fois par
-  exécution (voir runner/tests/cli-factice/main.rs).
+  Dans cli-factice, --random et --write-random écrivent une valeur tirée une
+  fois par exécution (voir runner/tests/cli-factice/main.rs).
 tests:
   - name: une variable relie stdout et un fichier
     given:
@@ -136,7 +136,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: [--stdout, "id=@ALEA@\n"]
+              when: [--stdout, "id=", --random]
               then:
                 vars:
                   id: { regex: "[0-9-]+" }
@@ -154,7 +154,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: [--stdout, "id=@ALEA@\n"]
+              when: [--stdout, "id=", --random]
               then:
                 vars:
                   id: { regex: "[0-9-]+" }
@@ -171,7 +171,7 @@ tests:
           name: a
           tests:
             - name: t
-              when: [--stdout, "id=@ALEA@\n", --write, id.txt, "@ALEA@"]
+              when: [--stdout, "id=", --random, --write-random, id.txt]
               then:
                 vars:
                   id: { regex: "[0-9-]+", varies: true }
