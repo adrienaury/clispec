@@ -25,7 +25,7 @@ tests:
         2
 ```
 
-## Mots-clés (la liste complète : 16)
+## Mots-clés (la liste complète : 20)
 
 | Niveau | Mot-clé | Rôle |
 |---|---|---|
@@ -45,6 +45,10 @@ tests:
 | then | `files` | fichiers attendus après l'exécution (chemin → contenu) |
 | valeur | `contains` | la sortie contient ce texte |
 | valeur | `regex` | la sortie correspond à l'expression |
+| valeur | `template` | la sortie est identique au modèle, aux variables `{{nom}}` près |
+| then | `vars` | variables des modèles : nom → domaine |
+| variable | `varies` | la valeur peut changer d'une exécution à l'autre |
+| variable | `distinct` | la valeur diffère de celle des autres variables `distinct` |
 
 ## Règles
 
@@ -108,7 +112,8 @@ renuméroter.
 
 Chaque fichier a un `name` et une `description` facultative : à quoi sert
 cette spec, sur quoi elle se concentre. Avec `description`, le DSL compte
-**16 mots-clés**.
+**16 mots-clés**, et 20 avec les modèles (`template`, `vars`, `varies`,
+`distinct`, voir plus bas).
 
 Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
 faire passer le premier qui échoue, recommencer.** Le runner l'outille sans
@@ -121,16 +126,140 @@ rien ajouter au DSL :
 - `clispec next spec/ --cli target/debug/pimo` affiche uniquement le premier
   test en échec, avec son diff : c'est la prochaine chose à implémenter.
 
-## Sorties pseudo-aléatoires déterministes (PIMO)
+## Valeurs que la spec ne peut pas écrire : modèles et variables
 
-À graine fixée, la sortie est toujours la même : on l'écrit donc **à
-l'identique**, comme n'importe quelle autre sortie. Le test garantit alors la
-stabilité des valeurs.
+### Le problème
 
-Ces valeurs ne s'inventent pas à la main. C'est **l'outil** qui aide à les
-remplir, sans rien ajouter au DSL : `clispec fill` exécute les tests dont un
-attendu `stdout` ou `stderr` est vide (`stdout:`, `stdout: ~`) et y écrit la
-sortie obtenue.
+À graine fixée, un masque `randomChoice: [Mickael, Mathieu, Marcel]` donne
+toujours la même sortie. Mais **laquelle** ? Seule une implémentation peut le
+dire : la valeur dépend du générateur, de la dérivation de la graine, de
+l'ordre des tirages. Écrite dans la spec, `graine 1 → Mickael` est une
+**observation d'une implémentation**, pas une spécification : personne ne peut
+implémenter le CLI à partir d'elle.
+
+Une spec distingue donc deux sortes de valeurs :
+
+| Sorte | Exemple | Qui peut l'écrire ? |
+|---|---|---|
+| **propriété** | chaque nom vient de la liste ; la même entrée donne la même sortie ; c'est stable à graine fixée | l'auteur, avant tout code |
+| **vecteur de référence** | graine 1 + `name=1` → `Mickael` | une implémentation de référence (`clispec fill`) |
+
+Les propriétés s'écrivent avec un **modèle** (`template`) et ses **variables**
+(`vars`). Les vecteurs de référence restent des valeurs exactes.
+
+### Modèles
+
+```yaml
+- name: avec graine, le masquage est cohérent et le cache reprend les mêmes valeurs
+  given:
+    files:
+      masking.yml: |
+        version: "1"
+        seed: 1
+        masking:
+          - selector: { jsonpath: name }
+            mask: { randomChoice: [Mickael, Mathieu, Marcel] }
+            cache: name
+    stdin: |
+      {"name":"Toto"}
+      {"name":"Titi"}
+      {"name":"Toto"}
+  when: [--dump-cache, name=cache.jsonl]
+  then:
+    exit: 0
+    vars:
+      toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
+      titi: *prenom
+    stdout:
+      template: |
+        {"name":"{{toto}}"}
+        {"name":"{{titi}}"}
+        {"name":"{{toto}}"}
+    files:
+      cache.jsonl:
+        template: |
+          {"key":"Titi","value":"{{titi}}"}
+          {"key":"Toto","value":"{{toto}}"}
+```
+
+Règles :
+
+1. **Un modèle est comparé à l'identique, sauf ses variables.** Il porte sur
+   la sortie entière, comme une valeur exacte. Il s'utilise partout où une
+   valeur texte est attendue : `stdout`, `stderr`, `then.files`.
+2. **Dans un modèle, `{{identifiant}}` est toujours une variable** (lettres,
+   chiffres et `_`, sans espace, ne commence pas par un chiffre). Toute autre
+   forme reste du texte : `{{ }}`, `{{ nom }}`, `{{.Name}}`, un `{{` seul.
+   Écrire littéralement `{{nom}}` est impossible dans un modèle : on passe
+   alors par `regex` ou `contains`. C'est le prix d'une syntaxe sans
+   échappement. Hors d'un modèle, `{{` n'a aucun sens particulier.
+3. **Chaque variable est déclarée dans `then.vars`, avec un domaine `regex`.**
+   Une variable non déclarée, ou déclarée mais jamais utilisée, rend la spec
+   invalide. Le domaine porte sur la valeur entière (il est ancré). Une
+   variable sans domaine laisserait passer un CLI qui écrit n'importe quoi :
+   le domaine est ce qui guide l'implémenteur. Les ancres YAML évitent de le
+   répéter.
+4. **Une variable a une seule valeur dans tout le test**, dans toutes les
+   sorties où elle apparaît. Deux variables différentes peuvent avoir la même
+   valeur : Toto et Titi peuvent tirer le même prénom.
+5. **`distinct: true`** : toutes les variables marquées `distinct` du test ont
+   des valeurs deux à deux différentes (identifiants générés, masque qui
+   garantit l'unicité).
+6. **Une valeur est stable d'une exécution à l'autre**, sauf `varies: true`.
+   C'est une conséquence directe du principe : `given` bouchonne toutes les
+   frontières du CLI, la sortie n'a donc aucune raison de changer. Un aléa
+   sans graine est une frontière non déclarée (une source d'entropie,
+   l'horloge) : la meilleure spec exige que le CLI l'expose (`--seed`, une
+   variable d'environnement). `varies` est réservé aux valeurs vraiment
+   libres, comme un UUID sans graine.
+7. **La portée est le test, donc une exécution.** Aucune variable n'est
+   partagée entre tests : « graine 1 et graine 2 donnent des résultats
+   différents » oppose deux exécutions et ne s'écrit pas.
+
+```yaml
+then:
+  vars:
+    id1: &id { regex: "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", varies: true, distinct: true }
+    id2: *id
+  stdout:
+    template: |
+      créé {{id1}}
+      créé {{id2}}
+```
+
+### Ce que fait le runner
+
+- `run` et `next` exécutent **au moins deux fois** un test qui a une variable
+  sans `varies`, et comparent les valeurs liées : la règle 6 est ainsi vérifiée
+  par la commande par défaut. `--runs N` s'applique avec ce minimum de 2.
+- En cas d'échec, le rapport nomme les variables : « toto vaut « Marcel »
+  (stdout, ligne 1), mais « Mathieu » (fichier cache.jsonl, ligne 2) ».
+- Un modèle n'est jamais « à remplir » : `fill` n'y touche pas.
+
+Le matcher est un retour arrière (backtracking) sur les segments du modèle :
+le texte littéral est comparé à l'identique, chaque variable essaie les
+découpages compatibles avec son domaine et avec les valeurs déjà liées, y
+compris d'une sortie à l'autre (stdout, stderr, puis les fichiers dans
+l'ordre de leurs chemins).
+
+### Vecteurs de référence : `clispec fill`
+
+Quand la reproductibilité entre versions fait partie du contrat (un
+utilisateur qui rejoue un masquage avec la même graine attend le même
+résultat après une mise à jour), les valeurs exactes deviennent une spec à
+part entière, comme les vecteurs de test d'une RFC. On les écrit dans **un
+test séparé**, nommé comme tel, à côté du test à modèle qui reste la spec du
+comportement :
+
+```yaml
+- name: vecteurs de référence, graine 1
+  given: { files: { masking.yml: *conf }, stdin: *entrees }
+  then:
+    stdout:      # rempli par clispec fill
+```
+
+`clispec fill` exécute les tests dont un attendu `stdout` ou `stderr` est vide
+(`stdout:`, `stdout: ~`) et y écrit la sortie obtenue.
 
 - Seule la ligne vide est remplacée : commentaires et mise en forme du reste
   du fichier sont conservés. Une sortie sur plusieurs lignes est écrite en bloc
@@ -148,10 +277,29 @@ signifie « ce fichier ne doit pas exister ».
 Tant qu'un attendu n'est pas rempli, `clispec run` signale le test comme
 « à remplir » sans le faire échouer.
 
+Un vecteur de référence ne remplace jamais le modèle : une réimplémentation
+avec un autre générateur échouerait aux vecteurs tout en respectant chaque
+propriété. Les vecteurs disent seulement si elle est **identique** à
+l'ancienne.
+
+### Alternatives écartées
+
+- **Un langage de templating existant** (Jinja, Go, Mustache) : ils servent à
+  produire du texte, pas à le reconnaître. On n'en garde que les délimiteurs
+  `{{ }}`, familiers ; leurs échappements (`{{ '{{' }}`, `{% raw %}`) sont
+  illisibles.
+- **`regex` avec groupes nommés et références arrière** : aucun mot-clé de
+  plus, mais illisible sur du JSON, où chaque `{`, `"` et `.` s'échappe.
+- **Imposer l'algorithme du générateur** : seulement quand la compatibilité
+  l'exige, et cela s'exprime déjà par des vecteurs de référence.
+- **Des assertions statistiques** (« chaque prénom apparaît sur 100
+  entrées ») : instables par nature.
+- **Des variables partagées entre tests** : elles cassent l'isolation.
+
 ## Hors périmètre de la v1
 
-- Les sorties non déterministes (sans graine) : on ne les teste pas, ou
-  seulement avec `regex`.
+- Les propriétés statistiques des sorties non déterministes : un modèle en
+  vérifie la forme (`varies`), pas la distribution.
 - Les processus serveur et les échanges réseau. S'ils entrent un jour dans le
   périmètre, ce sera comme une frontière bouchonnée de façon déclarative dans
   `given` (un faux serveur qui répond X), jamais comme un script.

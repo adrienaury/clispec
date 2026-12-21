@@ -23,6 +23,10 @@ La spec fait foi. Ces règles en découlent :
 - **N'utilise pas `clispec fill` de toi-même.** Remplir un attendu revient à
   déclarer la sortie actuelle correcte : c'est une décision de l'utilisateur.
   Laisse les tests « à remplir » tels quels et signale-les.
+- **Une variable de modèle (`{{nom}}`) n'est pas un joker.** Sa valeur doit
+  respecter son domaine, être la même partout où elle apparaît dans le test, et
+  rester la même d'une exécution à l'autre sauf `varies: true` (clispec lance
+  ces tests au moins deux fois). Une graine ignorée se voit.
 - **Rien n'est hérité de l'environnement.** Le CLI ne reçoit que `given.env`,
   sans `PATH`, `HOME` ni `TMPDIR`. Ne fais pas dépendre le comportement de ces
   variables, sauf si la spec les déclare.

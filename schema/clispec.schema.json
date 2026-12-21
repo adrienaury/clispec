@@ -53,6 +53,12 @@
       "additionalProperties": false,
       "properties": {
         "exit": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Code retour." },
+        "vars": {
+          "type": "object",
+          "description": "Variables des modèles (`template`) : nom -> domaine. Une variable a une seule valeur dans tout le test.",
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/var" }
+        },
         "stdout": { "$ref": "#/$defs/expectedOutput" },
         "stderr": { "$ref": "#/$defs/expectedOutput" },
         "files": {
@@ -82,8 +88,35 @@
           "required": ["regex"],
           "additionalProperties": false,
           "properties": { "regex": { "type": "string", "format": "regex" } }
+        },
+        {
+          "type": "object",
+          "required": ["template"],
+          "additionalProperties": false,
+          "description": "Identique au modèle, aux variables {{nom}} près (déclarées dans then.vars).",
+          "properties": { "template": { "type": "string" } }
         }
       ]
+    },
+    "var": {
+      "type": "object",
+      "required": ["regex"],
+      "additionalProperties": false,
+      "properties": {
+        "regex": {
+          "type": "string",
+          "format": "regex",
+          "description": "Domaine de la variable : expression qui doit correspondre à la valeur entière."
+        },
+        "varies": {
+          "type": "boolean",
+          "description": "La valeur peut changer d'une exécution à l'autre (par défaut, elle est stable)."
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "La valeur diffère de celle de toute autre variable distinct du test."
+        }
+      }
     }
   }
 }

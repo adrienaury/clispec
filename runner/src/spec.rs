@@ -49,6 +49,9 @@ pub struct Given {
 pub struct Then {
     #[serde(default)]
     pub exit: Option<i32>,
+    /// Variables des modèles : nom → domaine.
+    #[serde(default)]
+    pub vars: BTreeMap<String, Var>,
     /// `None` : non vérifié ; `Some(None)` : à remplir par `clispec fill`.
     #[serde(default, deserialize_with = "present")]
     pub stdout: Option<Option<Text>>,
@@ -69,6 +72,46 @@ pub enum Text {
     Contains { contains: String },
     /// La sortie correspond à l'expression régulière.
     Regex { regex: String },
+    /// Identique au modèle, aux variables `{{nom}}` près.
+    Template { template: String },
+}
+
+/// Variable d'un modèle.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Var {
+    /// Domaine : expression qui doit correspondre à la valeur entière.
+    pub regex: String,
+    /// La valeur peut changer d'une exécution à l'autre.
+    #[serde(default)]
+    pub varies: bool,
+    /// La valeur diffère de celle de toute autre variable `distinct` du test.
+    #[serde(default)]
+    pub distinct: bool,
+}
+
+impl Test {
+    /// Le test a-t-il une variable dont la valeur doit être stable d'une exécution à l'autre ?
+    pub fn has_stable_vars(&self) -> bool {
+        self.then.vars.values().any(|var| !var.varies)
+    }
+}
+
+impl Then {
+    /// Textes attendus de ce test, avec leur emplacement dans le fichier.
+    fn texts(&self) -> Vec<(String, &Text)> {
+        let mut texts = Vec::new();
+        for (channel, expected) in [("stdout", &self.stdout), ("stderr", &self.stderr)] {
+            if let Some(Some(text)) = expected {
+                texts.push((format!("then/{channel}"), text));
+            }
+        }
+        for (name, expected) in &self.files {
+            if let Some(text) = expected {
+                texts.push((format!("then/files/{name}"), text));
+            }
+        }
+        texts
+    }
 }
 
 /// Distingue une clé absente (`None`) d'une clé de valeur nulle (`Some(None)`).
@@ -135,17 +178,35 @@ fn check(spec: &Spec) -> Vec<String> {
                 errors.push(format!("{at}/given/files/{name} : {e}"));
             }
         }
-        for (name, expected) in &test.then.files {
+        for name in test.then.files.keys() {
             if let Err(e) = relative_path(name) {
                 errors.push(format!("{at}/then/files/{name} : {e}"));
             }
-            if let Some(text) = expected {
-                check_text(text, &format!("{at}/then/files/{name}"), &mut errors);
+        }
+        let mut used = std::collections::BTreeSet::new();
+        for (place, text) in test.then.texts() {
+            check_text(text, &format!("{at}/{place}"), &mut errors);
+            if let Text::Template { template } = text {
+                for name in crate::template::names(template) {
+                    if !test.then.vars.contains_key(name) && used.insert(name.to_owned()) {
+                        errors.push(format!(
+                            "{at}/{place}/template : variable {{{{{name}}}}} non déclarée dans then.vars"
+                        ));
+                    }
+                    used.insert(name.to_owned());
+                }
             }
         }
-        for (channel, expected) in [("stdout", &test.then.stdout), ("stderr", &test.then.stderr)] {
-            if let Some(Some(text)) = expected {
-                check_text(text, &format!("{at}/then/{channel}"), &mut errors);
+        for (name, var) in &test.then.vars {
+            if !used.contains(name) {
+                errors.push(format!(
+                    "{at}/then/vars/{name} : variable utilisée dans aucun template"
+                ));
+            }
+            if let Err(e) = crate::template::domain(&var.regex) {
+                errors.push(format!(
+                    "{at}/then/vars/{name}/regex : expression invalide : {e}"
+                ));
             }
         }
     }
@@ -248,6 +309,33 @@ mod tests {
         assert_eq!(spec.tests[0].name, "on");
         let errors = parse("name: x\nname: z\ntests: []\n").unwrap_err();
         assert!(errors[0].starts_with("YAML invalide"), "{errors:?}");
+    }
+
+    #[test]
+    fn templates_and_vars() {
+        let spec = parse(
+            "name: x\ntests:\n  - name: t\n    then:\n      vars:\n        p: { regex: 'A|B', varies: true }\n      stdout: { template: '{{p}}' }\n      files:\n        f: { template: '{{p}} {{ q }}' }\n",
+        )
+        .unwrap();
+        let then = &spec.tests[0].then;
+        assert!(matches!(then.stdout, Some(Some(Text::Template { .. }))));
+        assert!(then.vars["p"].varies);
+        assert!(!spec.tests[0].has_stable_vars());
+    }
+
+    #[test]
+    fn undeclared_unused_and_invalid_vars_are_rejected() {
+        let errors = parse(
+            "name: x\ntests:\n  - name: t\n    then:\n      vars:\n        a: { regex: '(' }\n        b: { regex: x }\n      stdout: { template: '{{a}}{{c}}{{c}}' }\n",
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        assert!(errors[0].contains("{{c}} non déclarée"), "{errors:?}");
+        assert!(errors[1].contains("vars/a/regex"), "{errors:?}");
+        assert!(
+            errors[2].contains("vars/b : variable utilisée dans aucun template"),
+            "{errors:?}"
+        );
     }
 
     #[test]

@@ -1,0 +1,241 @@
+name: Modèles et variables
+description: |
+  template compare une sortie à un modèle dont les variables {{nom}} sont
+  déclarées dans then.vars. Une variable a une seule valeur dans tout le test,
+  et cette valeur est stable d'une exécution à l'autre, sauf varies: true.
+  Dans cli-factice, @ALEA@ est remplacé par une valeur tirée une fois par
+  exécution (voir runner/tests/cli-factice/main.rs).
+tests:
+  - name: une variable relie stdout et un fichier
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "{\"name\":\"Marcel\"}\n", --write, cache.txt, "Toto=Marcel\n"]
+              then:
+                vars:
+                  toto: { regex: "Mickael|Mathieu|Marcel" }
+                stdout:
+                  template: |
+                    {"name":"{{toto}}"}
+                files:
+                  cache.txt: { template: "Toto={{toto}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+
+  - name: seule la forme {{identifiant}} est une variable
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "{{ x }} {{.Name}} {{ {\"a\":1}"]
+              then:
+                vars:
+                  n: { regex: '\d' }
+                stdout: { template: '{{ x }} {{.Name}} {{ {"a":{{n}}}' }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: { contains: "1 réussi(s)" }
+
+  - name: un écart de forme est montré en diff, sans les lignes qui correspondent
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "Marcel\nautre\n"]
+              then:
+                vars:
+                  p: { regex: "Mickael|Mathieu|Marcel" }
+                stdout:
+                  template: |
+                    {{p}}
+                    fin
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout:
+        template: |
+          a.clispec.yaml — a
+            ✗ t
+                $ cli-factice --stdout {{commande}}
+                stdout : ne correspond pas au modèle
+                --- modèle
+                +++ obtenu
+                @@ -1,2 +1,2 @@
+                 Marcel
+                -fin
+                +autre
+
+          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+      vars:
+        commande: { regex: "'Marcel\nautre\n'" }
+
+  - name: une variable qui prend deux valeurs est signalée avec ses emplacements
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "Marcel\n", --write, cache.txt, "Toto=Mathieu\n"]
+              then:
+                vars:
+                  toto: { regex: "Mickael|Mathieu|Marcel" }
+                stdout: { template: "{{toto}}\n" }
+                files:
+                  cache.txt: { template: "Toto={{toto}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout:
+        contains: "variables incohérentes : « toto » vaut « Marcel » (stdout, ligne 1), mais « Mathieu » (fichier cache.txt, ligne 1)"
+
+  - name: deux variables peuvent avoir la même valeur, sauf si elles sont distinct
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: libres
+              when: [--stdout, "a a\n"]
+              then:
+                vars:
+                  i: { regex: "[a-z]" }
+                  j: { regex: "[a-z]" }
+                stdout: { template: "{{i}} {{j}}\n" }
+            - name: distinct
+              when: [--stdout, "a a\n"]
+              then:
+                vars:
+                  i: &id { regex: "[a-z]", distinct: true }
+                  j: *id
+                stdout: { template: "{{i}} {{j}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout:
+        regex: "(?s)✓ libres\n  ✗ distinct\n.*« i » \\(stdout, ligne 1\\) et « j » \\(stdout, ligne 1\\) valent toutes deux « a », alors qu'elles sont déclarées distinct"
+
+  - name: une valeur qui change d'une exécution à l'autre échoue, même sans --runs
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "id=@ALEA@\n"]
+              then:
+                vars:
+                  id: { regex: "[0-9-]+" }
+                stdout: { template: "id={{id}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout:
+        regex: "valeur instable : « id » vaut « [0-9-]+ » à l'exécution 1, « [0-9-]+ » à l'exécution 2 \\(déclare-la varies: true si c'est voulu\\)"
+
+  - name: --runs 1 n'empêche pas de vérifier la stabilité
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "id=@ALEA@\n"]
+              then:
+                vars:
+                  id: { regex: "[0-9-]+" }
+                stdout: { template: "id={{id}}\n" }
+    when: [run, --cli, __CLI_FACTICE__, --runs, "1"]
+    then:
+      exit: 1
+      stdout: { contains: "valeur instable" }
+
+  - name: varies autorise une valeur différente à chaque exécution, pas dans une même exécution
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "id=@ALEA@\n", --write, id.txt, "@ALEA@"]
+              then:
+                vars:
+                  id: { regex: "[0-9-]+", varies: true }
+                stdout: { template: "id={{id}}\n" }
+                files:
+                  id.txt: { template: "{{id}}" }
+    when: [run, --cli, __CLI_FACTICE__, --runs, "5"]
+    then:
+      exit: 0
+      stdout: { contains: "1 réussi(s)" }
+
+  - name: une variable non déclarée ou inutilisée rend la spec invalide
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              then:
+                vars:
+                  inutile: { regex: x }
+                stdout: { template: "{{oubliee}}" }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/stdout/template : variable {{oubliee}} non déclarée dans then.vars
+            /tests/0/then/vars/inutile : variable utilisée dans aucun template
+        1 fichier(s) invalide(s) sur 1
+
+  - name: une variable a toujours un domaine
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              then:
+                vars:
+                  p: {}
+                stdout: { template: "{{p}}" }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stderr: { regex: "/tests/0/then/vars/p : .*regex" }
+
+  - name: fill ne touche pas aux modèles
+    given:
+      files:
+        a.clispec.yaml: &modele |
+          name: a
+          tests:
+            - name: t
+              when: [--stdout, "Marcel\n"]
+              then:
+                vars:
+                  p: { regex: "Mickael|Mathieu|Marcel" }
+                stdout: { template: "{{p}}\n" }
+    when: [fill, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        Aucun attendu à remplir.
+      files:
+        a.clispec.yaml: *modele

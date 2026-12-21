@@ -4,6 +4,7 @@ use similar::TextDiff;
 
 use crate::exec::{FileState, Outcome};
 use crate::spec::{Text, Then};
+use crate::template::{self, Bindings, Mismatch};
 
 /// Résultat d'un test.
 #[derive(Clone)]
@@ -16,10 +17,12 @@ pub enum Verdict {
     Fail(Vec<String>),
 }
 
-/// Compare une exécution aux attendus.
-pub fn verdict(then: &Then, outcome: &Outcome) -> Verdict {
+/// Compare une exécution aux attendus ; renvoie aussi la valeur des variables des modèles.
+pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
     let mut failures = Vec::new();
     let mut pending = Vec::new();
+    // Les modèles sont comparés ensemble, à la fin : leurs variables sont communes.
+    let mut templates: Vec<(String, &str, String)> = Vec::new();
 
     if let Some(expected) = then.exit
         && outcome.code != Some(expected)
@@ -38,6 +41,11 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> Verdict {
         match expected {
             None => {}
             Some(None) => pending.push(channel.to_owned()),
+            Some(Some(Text::Template { template })) => templates.push((
+                channel.to_owned(),
+                template,
+                String::from_utf8_lossy(actual).into_owned(),
+            )),
             Some(Some(text)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(actual)) {
                     failures.push(format!("{channel} : {message}"));
@@ -57,6 +65,11 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> Verdict {
                 failures.push(format!("fichier {name} : ne devrait pas exister"))
             }
             (Some(_), FileState::Absent) => failures.push(format!("fichier {name} : absent")),
+            (Some(Text::Template { template }), FileState::Content(content)) => templates.push((
+                format!("fichier {name}"),
+                template,
+                String::from_utf8_lossy(content).into_owned(),
+            )),
             (Some(text), FileState::Content(content)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(content)) {
                     failures.push(format!("fichier {name} : {message}"));
@@ -65,13 +78,46 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> Verdict {
         }
     }
 
-    if !failures.is_empty() {
+    let mut bindings = Bindings::new();
+    if !templates.is_empty() {
+        let outputs: Vec<template::Output> = templates
+            .iter()
+            .map(|(label, template, text)| template::Output {
+                label: label.clone(),
+                template,
+                text,
+            })
+            .collect();
+        match template::check(&outputs, &then.vars) {
+            Ok(found) => bindings = found,
+            Err(Mismatch::Shape { output, expected }) => failures.push(format!(
+                "{} : {}",
+                outputs[output].label,
+                diff_with(
+                    "ne correspond pas au modèle",
+                    "modèle",
+                    &expected,
+                    outputs[output].text
+                )
+            )),
+            Err(Mismatch::Conflict(message)) => {
+                failures.push(format!("variables incohérentes : {message}"))
+            }
+            Err(Mismatch::TooComplex) => failures.push(
+                "modèles trop ambigus pour être comparés : précise les domaines des variables"
+                    .into(),
+            ),
+        }
+    }
+
+    let verdict = if !failures.is_empty() {
         Verdict::Fail(failures)
     } else if !pending.is_empty() {
         Verdict::Pending(pending)
     } else {
         Verdict::Pass
-    }
+    };
+    (verdict, bindings)
 }
 
 /// `None` si le texte correspond, sinon l'explication de l'écart.
@@ -92,17 +138,22 @@ pub fn compare(expected: &Text, actual: &str) -> Option<String> {
             )),
             Err(e) => Some(format!("expression invalide : {e}")),
         },
+        Text::Template { .. } => Some("modèle comparé hors de son test".into()),
     }
 }
 
 fn diff(expected: &str, actual: &str) -> String {
+    diff_with("différent de l'attendu", "attendu", expected, actual)
+}
+
+fn diff_with(title: &str, label: &str, expected: &str, actual: &str) -> String {
     let diff = TextDiff::from_lines(expected, actual);
     let body = diff
         .unified_diff()
         .context_radius(3)
-        .header("attendu", "obtenu")
+        .header(label, "obtenu")
         .to_string();
-    format!("différent de l'attendu\n{}", body.trim_end())
+    format!("{title}\n{}", body.trim_end())
 }
 
 fn quote(actual: &str) -> String {
@@ -168,8 +219,11 @@ mod tests {
             stdout: Some(Some(exact("ok\n"))),
             ..Default::default()
         };
-        assert!(matches!(verdict(&then, &outcome(0, "ok\n")), Verdict::Pass));
-        let Verdict::Fail(failures) = verdict(&then, &outcome(1, "ko\n")) else {
+        assert!(matches!(
+            verdict(&then, &outcome(0, "ok\n")).0,
+            Verdict::Pass
+        ));
+        let Verdict::Fail(failures) = verdict(&then, &outcome(1, "ko\n")).0 else {
             panic!("échec attendu");
         };
         assert_eq!(failures.len(), 2);
@@ -179,7 +233,7 @@ mod tests {
             ..Default::default()
         };
         assert!(matches!(
-            verdict(&pending, &outcome(0, "x")),
+            verdict(&pending, &outcome(0, "x")).0,
             Verdict::Pending(_)
         ));
     }
@@ -193,9 +247,47 @@ mod tests {
         run.files
             .insert("absent.txt".into(), FileState::Content(b"x".to_vec()));
         run.files.insert("out.txt".into(), FileState::Absent);
-        let Verdict::Fail(failures) = verdict(&then, &run) else {
+        let Verdict::Fail(failures) = verdict(&then, &run).0 else {
             panic!("échec attendu");
         };
         assert_eq!(failures.len(), 2, "{failures:?}");
+    }
+
+    #[test]
+    fn templates_share_variables_across_outputs() {
+        let mut then = Then::default();
+        then.vars.insert(
+            "p".into(),
+            crate::spec::Var {
+                regex: "A|B".into(),
+                varies: false,
+                distinct: false,
+            },
+        );
+        then.stdout = Some(Some(Text::Template {
+            template: "{{p}}\n".into(),
+        }));
+        then.files.insert(
+            "out.txt".into(),
+            Some(Text::Template {
+                template: "p={{p}}".into(),
+            }),
+        );
+        let mut run = outcome(0, "B\n");
+        run.files
+            .insert("out.txt".into(), FileState::Content(b"p=B".to_vec()));
+        let (verdict_ok, bindings) = verdict(&then, &run);
+        assert!(matches!(verdict_ok, Verdict::Pass));
+        assert_eq!(bindings["p"], "B");
+
+        run.files
+            .insert("out.txt".into(), FileState::Content(b"p=A".to_vec()));
+        let Verdict::Fail(failures) = verdict(&then, &run).0 else {
+            panic!("échec attendu");
+        };
+        assert!(
+            failures[0].contains("variables incohérentes"),
+            "{failures:?}"
+        );
     }
 }

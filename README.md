@@ -72,13 +72,43 @@ lance d'autres programmes par leur nom ou a besoin d'un répertoire temporaire,
 la spec déclare `PATH`, `TMPDIR`… dans `given.env` : ce sont des frontières
 comme les autres.
 
-`clispec fill` sert aux sorties qu'on ne peut pas écrire à la main, comme celles
-d'un générateur pseudo-aléatoire à graine fixée. On laisse l'attendu vide
-(`stdout:`), `fill` exécute le test et écrit la sortie obtenue dans la spec, sans
-toucher au reste du fichier. Il refuse si la sortie change d'une exécution à
-l'autre (`--runs`, 2 par défaut) ou si le test échoue déjà sur ses autres attendus.
+Quand une valeur ne peut pas s'écrire dans la spec (un tirage pseudo-aléatoire,
+un identifiant généré), on spécifie ses **propriétés** avec un modèle :
+`template` compare la sortie à l'identique, sauf ses variables `{{nom}}`,
+déclarées dans `then.vars` avec un domaine. Une variable a une seule valeur
+dans tout le test (stdout, stderr et fichiers), et cette valeur est stable
+d'une exécution à l'autre, sauf `varies: true`.
 
-`--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut).
+```yaml
+then:
+  vars:
+    toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
+    titi: *prenom
+  stdout:
+    template: |
+      {"name":"{{toto}}"}
+      {"name":"{{titi}}"}
+      {"name":"{{toto}}"}
+  files:
+    cache.jsonl:
+      template: |
+        {"key":"Toto","value":"{{toto}}"}
+```
+
+`run` et `next` exécutent au moins deux fois un test qui a une variable sans
+`varies`, pour vérifier cette stabilité. La conception complète, avec
+`distinct`, est dans [schema-design.md](docs/schema-design.md#valeurs-que-la-spec-ne-peut-pas-écrire--modèles-et-variables).
+
+`clispec fill` sert aux **vecteurs de référence** : les valeurs exactes d'un
+générateur à graine fixée, quand la reproductibilité entre versions fait partie
+du contrat. On les écrit dans un test séparé, à côté du test à modèle qui reste
+la spec du comportement. On laisse l'attendu vide (`stdout:`), `fill` exécute
+le test et écrit la sortie obtenue dans la spec, sans toucher au reste du
+fichier. Il refuse si la sortie change d'une exécution à l'autre (`--runs`, 2
+par défaut) ou si le test échoue déjà sur ses autres attendus.
+
+`--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut,
+2 au moins pour un test à variables stables).
 Un test échoue si une seule exécution échoue, et le rapport l'indique
 (« instable : échoue 4 fois sur 20 exécutions »). Un test instable révèle une
 spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
@@ -157,7 +187,7 @@ Les conventions de commit, de version et de release sont dans
 ## Feuille de route
 
 1. DSL et JSON Schema
-2. Runner en Rust : `validate`, `run`, `next`, `fill`, `--runs`, rapport JUnit, action GitHub
+2. Runner en Rust : `validate`, `run`, `next`, `fill`, `--runs`, modèles et variables, rapport JUnit, action GitHub
 3. Skill pour agents de code : écrire, relire, implémenter en TDD
 4. Éditeur web statique (GitHub Pages), persistance dans un dépôt GitHub via jeton
 

@@ -1,7 +1,7 @@
 name: Cache de valeurs
 description: |
-  Export du cache de masquage dans un fichier.
-  (Exemple illustratif : on vérifie seulement que le fichier existe et n'est pas vide.)
+  Export du cache de masquage dans un fichier : les valeurs du cache sont
+  celles écrites sur stdout. (Format du cache illustratif.)
 tests:
   - name: --dump-cache écrit le cache dans un fichier
     given:
@@ -16,8 +16,21 @@ tests:
               cache: name
       stdin: |
         {"name":"Toto"}
+        {"name":"Titi"}
+        {"name":"Toto"}
     when: [--dump-cache, name=cache.jsonl]
     then:
       exit: 0
+      vars:
+        toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
+        titi: *prenom
+      stdout:
+        template: |
+          {"name":"{{toto}}"}
+          {"name":"{{titi}}"}
+          {"name":"{{toto}}"}
       files:
-        cache.jsonl: { regex: "." }
+        cache.jsonl:
+          template: |
+            {"key":"Titi","value":"{{titi}}"}
+            {"key":"Toto","value":"{{toto}}"}
