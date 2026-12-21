@@ -137,6 +137,9 @@ then:
 - `varies` cite une frontière déclarée, ou plusieurs : `varies: [clock, random]`.
   Une frontière citée sans être déclarée, ou déclarée sans servir, rend la spec
   invalide. `varies: true` n'existe pas.
+- **`contains` et `regex`** : la sortie entière doit rester la même d'une
+  exécution à l'autre, sauf si le test déclare une frontière non contrôlée.
+  Préfère un `template`, qui dit quelle partie varie.
 - `run` et `validate` comptent ces dérogations ; `--strict` les refuse, sauf
   celles admises par `--allow <frontière>`.
 

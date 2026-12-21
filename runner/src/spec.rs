@@ -117,9 +117,26 @@ impl Test {
     pub fn has_stable_vars(&self) -> bool {
         self.then.vars.values().any(|var| var.varies.is_empty())
     }
+
+    /// Les sorties vérifiées par `contains` ou `regex` doivent-elles être stables ?
+    /// Oui, sauf si une frontière est déclarée non contrôlée.
+    pub fn has_stable_partial_texts(&self) -> bool {
+        self.given.uncontrolled.is_empty() && self.then.has_partial_text()
+    }
+}
+
+impl Text {
+    /// Ne vérifie qu'une partie de la sortie : le reste peut changer sans que le test échoue.
+    pub fn is_partial(&self) -> bool {
+        matches!(self, Text::Contains { .. } | Text::Regex { .. })
+    }
 }
 
 impl Then {
+    fn has_partial_text(&self) -> bool {
+        self.texts().iter().any(|(_, text)| text.is_partial())
+    }
+
     /// Textes attendus de ce test, avec leur emplacement dans le fichier.
     fn texts(&self) -> Vec<(String, &Text)> {
         let mut texts = Vec::new();
@@ -255,9 +272,10 @@ fn check(spec: &Spec) -> Vec<String> {
         }
         for boundary in test.given.uncontrolled.keys() {
             let cited = |var: &Var| var.varies.contains(boundary);
-            if !test.then.vars.values().any(cited) {
+            // Un contains ou un regex n'a pas de variable pour citer la frontière.
+            if !test.then.vars.values().any(cited) && !test.then.has_partial_text() {
                 errors.push(format!(
-                    "{at}/given/uncontrolled/{boundary} : frontière citée par aucune variable (varies)"
+                    "{at}/given/uncontrolled/{boundary} : frontière citée par aucune variable (varies), et aucun attendu contains ou regex"
                 ));
             }
         }

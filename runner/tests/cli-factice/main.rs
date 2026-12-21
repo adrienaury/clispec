@@ -9,6 +9,7 @@
 //! | `--stderr TEXTE` | écrit TEXTE sur stderr, tel quel |
 //! | `--stdin` | recopie l'entrée standard sur stdout |
 //! | `--env` | écrit les variables d'environnement reçues, une `NOM=valeur` par ligne, triées |
+//! | `--cwd` | écrit le répertoire courant, suivi d'un retour à la ligne |
 //! | `--write CHEMIN TEXTE` | écrit TEXTE dans le fichier CHEMIN |
 //! | `--random` | écrit sur stdout la valeur aléatoire de l'exécution, suivie d'un retour à la ligne |
 //! | `--write-random CHEMIN` | écrit la valeur aléatoire de l'exécution dans le fichier CHEMIN |
@@ -60,6 +61,11 @@ fn main() -> ExitCode {
                 for (name, val) in vars {
                     writeln!(out, "{name}={val}").unwrap();
                 }
+                Ok(())
+            }
+            "--cwd" => {
+                let dir = std::env::current_dir().unwrap();
+                writeln!(out, "{}", dir.display()).unwrap();
                 Ok(())
             }
             "--write" => value("--write").and_then(|path| {

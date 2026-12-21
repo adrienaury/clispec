@@ -30,6 +30,20 @@ pub struct Outcome {
     pub stderr: Vec<u8>,
     /// État des fichiers cités dans `then.files`.
     pub files: BTreeMap<String, FileState>,
+    /// Nom du répertoire du test, tiré au hasard à chaque exécution.
+    pub dir_name: String,
+}
+
+impl Outcome {
+    /// Texte où le nom du répertoire du test est remplacé par un nom fixe :
+    /// c'est clispec qui le tire au hasard, il ne compte pas comme une
+    /// différence entre deux exécutions du CLI.
+    pub fn without_dir_name(&self, text: &str) -> String {
+        if self.dir_name.is_empty() {
+            return text.to_owned();
+        }
+        text.replace(&self.dir_name, "<répertoire du test>")
+    }
 }
 
 /// État d'un fichier du répertoire de test après l'exécution.
@@ -115,6 +129,11 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
         stdout: out.join().unwrap_or_default(),
         stderr: err.join().unwrap_or_default(),
         files: read_files(dir.path(), test.then.files.keys()),
+        dir_name: dir
+            .path()
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
     })
 }
 

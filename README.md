@@ -116,6 +116,10 @@ then:
   stdout: { template: "{{jeton}}\n" }
 ```
 
+Sans déclaration, la sortie doit être stable, y compris quand elle est vérifiée
+par `contains` ou `regex` : clispec exécute ces tests au moins deux fois et
+signale une sortie qui change.
+
 Les frontières sont `random` et `clock`. Le rapport compte ces dérogations, et
 `--strict` (avec `run` ou `validate`) les refuse, sauf celles qu'admet
 `--allow random` ([conception](docs/schema-design.md#frontières-non-contrôlées)).
@@ -129,7 +133,8 @@ fichier. Il refuse si la sortie change d'une exécution à l'autre (`--runs`, 2
 par défaut) ou si le test échoue déjà sur ses autres attendus.
 
 `--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut,
-2 au moins pour un test à variables stables).
+2 au moins pour un test à variables stables, ou à `contains` ou `regex` sans
+frontière déclarée).
 Un test échoue si une seule exécution échoue, et le rapport l'indique
 (« instable : échoue 4 fois sur 20 exécutions »). Un test instable révèle une
 spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.

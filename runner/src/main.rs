@@ -112,7 +112,8 @@ struct RunArgs {
     timeout: u64,
     /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
     /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
-    /// Un test dont une variable est stable (sans `varies`) s'exécute au moins 2 fois.
+    /// Un test dont une variable est stable (sans `varies`), ou qui vérifie une sortie
+    /// par contains ou regex sans frontière non contrôlée, s'exécute au moins 2 fois.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     runs: Option<u32>,
 }
@@ -421,10 +422,11 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
 }
 
 /// Nombre d'exécutions d'un test : celui demandé (1 par défaut), et au moins 2
-/// si une variable doit être stable, pour que cette stabilité soit vérifiée.
+/// si une variable ou une sortie vérifiée en partie doit être stable, pour que
+/// cette stabilité soit vérifiée.
 fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
     let runs = requested.unwrap_or(1);
-    if test.has_stable_vars() {
+    if test.has_stable_vars() || test.has_stable_partial_texts() {
         runs.max(2)
     } else {
         runs
@@ -436,18 +438,32 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// L'échec rapporté est celui de la première exécution qui échoue, précédé du
 /// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
 /// seulement si `--runs` est demandé). Les variables sans `varies` doivent
-/// garder la valeur de la première exécution réussie.
+/// garder la valeur de la première exécution réussie, comme les sorties
+/// vérifiées par `contains` ou `regex` si aucune frontière n'est déclarée non
+/// contrôlée.
 fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Verdict {
     let runs = runs_for(test, requested);
     let mut first_failure = None;
     let mut failed = 0;
     let mut pending = None;
-    let mut reference: Option<(u32, template::Bindings)> = None;
+    let mut reference: Option<Observed> = None;
     let mut unstable = None;
     for run in 1..=runs {
-        let (verdict, bindings) = match exec::run(test, options) {
-            Ok(outcome) => check::verdict(&test.then, &outcome),
-            Err(e) => (Verdict::Fail(vec![e]), template::Bindings::new()),
+        let (verdict, observed) = match exec::run(test, options) {
+            Ok(outcome) => {
+                let (verdict, mut bindings) = check::verdict(&test.then, &outcome);
+                for value in bindings.values_mut() {
+                    *value = outcome.without_dir_name(value);
+                }
+                let outputs = check::partial_outputs(&test.then, &outcome);
+                let observed = Observed {
+                    run,
+                    bindings,
+                    outputs,
+                };
+                (verdict, observed)
+            }
+            Err(e) => (Verdict::Fail(vec![e]), Observed::default()),
         };
         match verdict {
             Verdict::Fail(failures) => {
@@ -459,9 +475,9 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
             Verdict::Pass => {}
         }
         match &reference {
-            None => reference = Some((run, bindings)),
-            Some((first_run, first)) if unstable.is_none() => {
-                unstable = changed(test, *first_run, first, run, &bindings);
+            None => reference = Some(observed),
+            Some(first) if unstable.is_none() => {
+                unstable = changed(test, first, &observed);
             }
             Some(_) => {}
         }
@@ -485,20 +501,26 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
     }
 }
 
-/// Première variable stable (sans `varies`) dont la valeur a changé entre deux exécutions.
-fn changed(
-    test: &spec::Test,
-    first_run: u32,
-    first: &template::Bindings,
+/// Ce qu'on compare d'une exécution à l'autre.
+#[derive(Default)]
+struct Observed {
     run: u32,
-    bindings: &template::Bindings,
-) -> Option<String> {
-    test.then
+    bindings: template::Bindings,
+    /// Sorties vérifiées seulement en partie.
+    outputs: Vec<(String, String)>,
+}
+
+/// Première variable stable (sans `varies`) ou, à défaut, première sortie vérifiée
+/// en partie, qui a changé entre deux exécutions.
+fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<String> {
+    let (first_run, run) = (first.run, other.run);
+    let variable = test
+        .then
         .vars
         .iter()
         .filter(|(_, var)| var.varies.is_empty())
         .find_map(|(name, _)| {
-            let (a, b) = (first.get(name)?, bindings.get(name)?);
+            let (a, b) = (first.bindings.get(name)?, other.bindings.get(name)?);
             (a != b).then(|| {
                 format!(
                     "valeur instable : « {name} » vaut « {a} » à l'exécution {first_run}, \
@@ -507,7 +529,13 @@ fn changed(
                      given.uncontrolled et cite-la avec varies)"
                 )
             })
-        })
+        });
+    variable.or_else(|| {
+        if !test.has_stable_partial_texts() {
+            return None;
+        }
+        check::unstable_output(first_run, &first.outputs, run, &other.outputs)
+    })
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.

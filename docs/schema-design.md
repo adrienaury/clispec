@@ -328,7 +328,13 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
    quand elle dépend de plusieurs (`varies: [clock, random]` pour un ULID ou un
    UUIDv7). Citer une frontière non déclarée rend la spec invalide, comme
    déclarer une frontière qui ne sert à rien.
-4. **La déclaration n'ouvre aucun accès.** Le CLI ne reçoit rien de plus : elle
+4. **Une sortie vérifiée par `contains` ou `regex` doit aussi être stable.** Ces
+   attendus n'ont pas de variable pour citer une frontière : ils laisseraient
+   passer en silence une sortie qui change à chaque exécution. La sortie entière
+   est donc comparée d'une exécution à l'autre, sauf si le test déclare une
+   frontière non contrôlée. Un modèle reste préférable : il dit *quelle partie*
+   de la sortie varie. Un canal absent de `then` n'est pas comparé.
+5. **La déclaration n'ouvre aucun accès.** Le CLI ne reçoit rien de plus : elle
    rend visible un écart qui existe déjà. L'isolation du test est inchangée.
 
 ### Quand déroger ?
@@ -343,6 +349,10 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
 
 ### Ce que fait le runner
 
+- `run` et `next` exécutent au moins deux fois un test qui a un `contains` ou un
+  `regex` et aucune frontière déclarée, et montrent le diff si une sortie
+  change. Le nom du répertoire du test, tiré au hasard par clispec, ne compte
+  pas comme un changement.
 - `run`, son résumé Markdown et `validate` comptent les dérogations, une par
   test et par frontière : `Dérogations : 2 (random : 1, clock : 1)`.
 - `--strict` (`run` et `validate`) les refuse : une spec qui en déclare est

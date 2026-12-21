@@ -224,6 +224,7 @@ tests:
 
   - name: --runs relance chaque test et signale un test instable
     given:
+      uncontrolled: { random: le nombre d'échecs dépend du tirage de cli-factice }
       files:
         a.clispec.yaml: |
           name: a
@@ -267,6 +268,7 @@ tests:
 
   - name: --junit écrit un rapport JUnit XML
     given:
+      uncontrolled: { clock: le rapport contient la durée de chaque test }
       files:
         a.clispec.yaml: |
           name: Rapport

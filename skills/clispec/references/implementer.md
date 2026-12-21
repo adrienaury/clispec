@@ -77,6 +77,10 @@ Refactore quand le code le demande, toujours avec les specs vertes avant et apr�
 - `impossible de lancer` : le binaire passé à `--cli` est introuvable.
 - `délai dépassé` : le CLI attend probablement sur stdin ou boucle.
 
+- `la sortie change d'une exécution à l'autre` : le CLI dépend de l'horloge, d'un
+  aléa ou d'un ordre d'itération que la spec ne déclare pas. Rends la sortie
+  déterministe, ou pose la question ; n'ajoute pas la dérogation toi-même.
+
 ## Rendre compte
 
 À la fin, ou si tu t'arrêtes : nombre de tests verts sur le total, tests « à

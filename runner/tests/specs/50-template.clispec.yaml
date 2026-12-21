@@ -132,6 +132,7 @@ tests:
 
   - name: une valeur qui change d'une exécution à l'autre échoue, même sans --runs
     given:
+      uncontrolled: { random: le rapport cite les valeurs tirées par cli-factice }
       files:
         a.clispec.yaml: |
           name: a
@@ -150,6 +151,7 @@ tests:
 
   - name: --runs 1 n'empêche pas de vérifier la stabilité
     given:
+      uncontrolled: { random: le rapport cite les valeurs tirées par cli-factice }
       files:
         a.clispec.yaml: |
           name: a
