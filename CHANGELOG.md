@@ -7,6 +7,26 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/adrienaury/clispec/compare/v0.2.2...v0.3.0) - 2026-12-21
+
+### Added
+
+- *(dsl)* Modèles et variables (`template`, `vars`) pour les valeurs que la spec ne peut pas écrire ([#16](https://github.com/adrienaury/clispec/pull/16))
+- *(dsl)* Frontières non contrôlées : `given.uncontrolled` (`random`, `clock`) avec une raison, citées par `varies`, comptées dans le rapport ([#24](https://github.com/adrienaury/clispec/pull/24))
+- *(runner)* `--strict` et `--allow` pour refuser ces dérogations, avec `run` et `validate` ([#24](https://github.com/adrienaury/clispec/pull/24))
+
+### Changed
+
+- *(runner)* [**breaking**] Une sortie vérifiée par `contains` doit être stable d'une exécution à l'autre ; si elle varie, utiliser `template` ([#24](https://github.com/adrienaury/clispec/pull/24), [#26](https://github.com/adrienaury/clispec/pull/26))
+
+### Removed
+
+- *(dsl)* [**breaking**] `regex` comme attendu de `stdout`, `stderr` et `then.files` : le remplacer par `template` et `vars` ([#26](https://github.com/adrienaury/clispec/pull/26))
+
+### Fixed
+
+- *(runner)* Transmettre `SystemRoot` au CLI sous Windows ([#23](https://github.com/adrienaury/clispec/pull/23))
+
 ## [0.2.2](https://github.com/adrienaury/clispec/compare/v0.2.1...v0.2.2) - 2026-12-20
 
 ### Added
