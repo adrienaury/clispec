@@ -103,12 +103,6 @@
         },
         {
           "type": "object",
-          "required": ["regex"],
-          "additionalProperties": false,
-          "properties": { "regex": { "type": "string", "format": "regex" } }
-        },
-        {
-          "type": "object",
           "required": ["template"],
           "additionalProperties": false,
           "description": "Identique au modèle, aux variables {{nom}} près (déclarées dans then.vars).",

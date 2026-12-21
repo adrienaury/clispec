@@ -45,9 +45,9 @@ tests:
 | then | `stderr` | sortie d'erreur |
 | then | `files` | fichiers attendus après l'exécution (chemin → contenu) |
 | valeur | `contains` | la sortie contient ce texte |
-| valeur | `regex` | la sortie correspond à l'expression |
 | valeur | `template` | la sortie est identique au modèle, aux variables `{{nom}}` près |
 | then | `vars` | variables des modèles : nom → domaine |
+| variable | `regex` | domaine : expression qui doit correspondre à la valeur entière |
 | variable | `varies` | frontières non contrôlées dont dépend la valeur, qui peut alors changer d'une exécution à l'autre |
 | variable | `distinct` | la valeur diffère de celle des autres variables `distinct` |
 
@@ -70,8 +70,9 @@ tests:
    entre guillemets (`"1"`), sinon la spec est invalide.
 7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
    (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
-8. `regex` cherche une correspondance n'importe où dans la sortie : on ancre
-   avec `^` et `$`, et `(?m)` les fait porter sur chaque ligne.
+8. `contains` signifie « ce texte doit y être, le reste n'est pas spécifié » :
+   un `--help`, un message d'erreur du système. Le reste doit tout de même être
+   stable d'une exécution à l'autre.
 9. YAML 1.2 : seuls `true` et `false` sont des booléens (`name: yes` reste un
    texte), et une clé en double est une erreur.
 
@@ -115,7 +116,7 @@ renuméroter.
 
 Chaque fichier a un `name` et une `description` facultative : à quoi sert
 cette spec, sur quoi elle se concentre. Avec `description`, le DSL compte
-**16 mots-clés**, et 21 avec les modèles (`template`, `vars`, `varies`,
+**15 mots-clés**, et 21 avec les modèles (`template`, `vars`, `regex`, `varies`,
 `distinct`) et les frontières non contrôlées (`uncontrolled`, voir plus bas).
 
 Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
@@ -193,9 +194,8 @@ Règles :
 2. **Dans un modèle, `{{identifiant}}` est toujours une variable** (lettres,
    chiffres et `_`, sans espace, ne commence pas par un chiffre). Toute autre
    forme reste du texte : `{{ }}`, `{{ nom }}`, `{{.Name}}`, un `{{` seul.
-   Écrire littéralement `{{nom}}` est impossible dans un modèle : on passe
-   alors par `regex` ou `contains`. C'est le prix d'une syntaxe sans
-   échappement. Hors d'un modèle, `{{` n'a aucun sens particulier.
+   Écrire littéralement `{{nom}}` dans un modèle demande une variable de
+   domaine `\{\{nom\}\}`. C'est le prix d'une syntaxe sans échappement. Hors d'un modèle, `{{` n'a aucun sens particulier.
 3. **Chaque variable est déclarée dans `then.vars`, avec un domaine `regex`.**
    Une variable non déclarée, ou déclarée mais jamais utilisée, rend la spec
    invalide. Le domaine porte sur la valeur entière (il est ancré). Une
@@ -292,6 +292,11 @@ l'ancienne.
   produire du texte, pas à le reconnaître. On n'en garde que les délimiteurs
   `{{ }}`, familiers ; leurs échappements (`{{ '{{' }}`, `{% raw %}`) sont
   illisibles.
+- **`regex` comme attendu** (accepté jusqu'à la 0.2) : un modèle dit la même
+  chose, en mieux. La partie variable a un nom et un domaine, le reste est
+  comparé à l'identique, et l'échec donne un diff. `regex` ne désigne plus que
+  le domaine d'une variable. `contains` est resté, car le modèle équivalent
+  (`{{avant}}texte{{apres}}`) demande deux variables sans signification.
 - **`regex` avec groupes nommés et références arrière** : aucun mot-clé de
   plus, mais illisible sur du JSON, où chaque `{`, `"` et `.` s'échappe.
 - **Imposer l'algorithme du générateur** : seulement quand la compatibilité
@@ -328,12 +333,13 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
    quand elle dépend de plusieurs (`varies: [clock, random]` pour un ULID ou un
    UUIDv7). Citer une frontière non déclarée rend la spec invalide, comme
    déclarer une frontière qui ne sert à rien.
-4. **Une sortie vérifiée par `contains` ou `regex` doit aussi être stable.** Ces
-   attendus n'ont pas de variable pour citer une frontière : ils laisseraient
-   passer en silence une sortie qui change à chaque exécution. La sortie entière
-   est donc comparée d'une exécution à l'autre, sauf si le test déclare une
-   frontière non contrôlée. Un modèle reste préférable : il dit *quelle partie*
-   de la sortie varie. Un canal absent de `then` n'est pas comparé.
+4. **Une sortie vérifiée par `contains` est toujours stable.** `contains` n'a pas
+   de variable pour citer une frontière : il laisserait passer en silence une
+   sortie qui change à chaque exécution. La sortie entière est donc comparée
+   d'une exécution à l'autre, même si le test déclare une frontière. Si elle
+   varie, il faut un modèle, qui dit *quelle partie* varie. Un CLI qui horodate
+   ses logs ne se teste donc pas avec `contains`. Un canal absent de `then`
+   n'est pas comparé.
 5. **La déclaration n'ouvre aucun accès.** Le CLI ne reçoit rien de plus : elle
    rend visible un écart qui existe déjà. L'isolation du test est inchangée.
 
@@ -349,9 +355,8 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
 
 ### Ce que fait le runner
 
-- `run` et `next` exécutent au moins deux fois un test qui a un `contains` ou un
-  `regex` et aucune frontière déclarée, et montrent le diff si une sortie
-  change. Le nom du répertoire du test, tiré au hasard par clispec, ne compte
+- `run` et `next` exécutent au moins deux fois un test qui a un `contains`, et
+  montrent le diff si la sortie change. Le nom du répertoire du test, tiré au hasard par clispec, ne compte
   pas comme un changement.
 - `run`, son résumé Markdown et `validate` comptent les dérogations, une par
   test et par frontière : `Dérogations : 2 (random : 1, clock : 1)`.

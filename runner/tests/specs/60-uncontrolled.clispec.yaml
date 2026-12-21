@@ -2,8 +2,8 @@ name: Frontières non contrôlées
 description: |
   given.uncontrolled déclare, avec une raison, une frontière que le test ne
   contrôle pas (random, clock). Une variable qui dépend d'elle la cite avec
-  varies. Sans déclaration, une sortie vérifiée par contains ou regex doit être
-  stable d'une exécution à l'autre. Ces dérogations sont comptées dans le rapport, et --strict les refuse.
+  varies. Une sortie vérifiée par contains doit toujours être stable : elle n'a pas de
+  variable pour citer une frontière. Ces dérogations sont comptées dans le rapport, et --strict les refuse.
 tests:
   - name: une variable peut dépendre d'une ou de plusieurs frontières déclarées
     given:
@@ -74,7 +74,7 @@ tests:
       stderr: |
         ✗ a.clispec.yaml
             /tests/0/then/vars/id/varies : frontière « random » non déclarée dans given.uncontrolled
-            /tests/0/given/uncontrolled/clock : frontière citée par aucune variable (varies), et aucun attendu contains ou regex
+            /tests/0/given/uncontrolled/clock : frontière citée par aucune variable (varies)
         1 fichier(s) invalide(s) sur 1
 
   - name: la liste des frontières est fermée
@@ -89,7 +89,13 @@ tests:
     then:
       exit: 1
       stdout: ""
-      stderr: { regex: "/tests/0/given/uncontrolled : .*'host'" }
+      vars:
+        message: { regex: ".*'host'.*" }
+      stderr:
+        template: |
+          ✗ a.clispec.yaml
+              /tests/0/given/uncontrolled : {{message}}
+          1 fichier(s) invalide(s) sur 1
 
   - name: la raison est obligatoire
     given:
@@ -172,18 +178,23 @@ tests:
       stdout: ""
       stderr: { contains: "--strict" }
 
-  - name: une sortie vérifiée par regex ou contains doit être stable
+  - name: une sortie vérifiée par contains doit être stable, même avec une frontière déclarée
     given:
       uncontrolled: { random: le rapport cite les valeurs tirées par cli-factice }
       files:
         a.clispec.yaml: |
           name: a
           tests:
-            - name: regex
-              when: [--stdout, "id=", --random]
+            - name: stdout
+              given: { uncontrolled: { random: identifiant libre } }
+              when: [--stdout, "id=", --random, --write-random, id.txt]
               then:
-                stdout: { regex: "^id=[0-9-]+\n$" }
-            - name: contains dans un fichier
+                vars:
+                  id: { regex: "[0-9-]+", varies: random }
+                stdout: { contains: "id=" }
+                files:
+                  id.txt: { template: "{{id}}" }
+            - name: fichier
               when: [--write-random, id.txt]
               then:
                 files:
@@ -203,16 +214,16 @@ tests:
       stdout:
         template: |
           a.clispec.yaml — a
-            ✗ regex
-                $ cli-factice --stdout 'id=' --random
+            ✗ stdout
+                $ cli-factice --stdout 'id=' --random --write-random id.txt
                 stdout : la sortie change d'une exécution à l'autre
                 --- exécution 1
                 +++ exécution 2
                 @@ -1 +1 @@
                 -id={{a}}
                 +id={{b}}
-                contrôle la frontière dont cette sortie dépend, ou déclare-la dans given.uncontrolled
-            ✗ contains dans un fichier
+                contrôle la frontière dont cette sortie dépend, ou remplace contains par un template dont une variable la cite (varies)
+            ✗ fichier
                 $ cli-factice --write-random id.txt
                 fichier id.txt : la sortie change d'une exécution à l'autre
                 --- exécution 1
@@ -222,31 +233,11 @@ tests:
                 \ No newline at end of file
                 +{{d}}
                 \ No newline at end of file
-                contrôle la frontière dont cette sortie dépend, ou déclare-la dans given.uncontrolled
+                contrôle la frontière dont cette sortie dépend, ou remplace contains par un template dont une variable la cite (varies)
             ✓ non vérifiée
 
           1 réussi(s), 2 échoué(s), 0 à remplir, sur 3
-
-  - name: une frontière déclarée autorise une sortie regex à changer
-    given:
-      files:
-        a.clispec.yaml: |
-          name: a
-          tests:
-            - name: t
-              given: { uncontrolled: { random: identifiant libre } }
-              when: [--random]
-              then:
-                stdout: { regex: "^[0-9-]+\n$" }
-    when: [run, --cli, __CLI_FACTICE__, --runs, "3"]
-    then:
-      exit: 0
-      stdout: |
-        a.clispec.yaml — a
-          ✓ t
-
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
-        Dérogations : 1 (random : 1)
+          Dérogations : 1 (random : 1)
 
   - name: le répertoire du test, tiré au hasard par clispec, ne compte pas comme un changement
     given:
@@ -254,10 +245,10 @@ tests:
         a.clispec.yaml: |
           name: a
           tests:
-            - name: regex
+            - name: contains
               when: [--cwd]
               then:
-                stdout: { regex: "." }
+                stdout: { contains: "tmp" }
             - name: variable
               when: [--cwd]
               then:
@@ -269,7 +260,7 @@ tests:
       exit: 0
       stdout: |
         a.clispec.yaml — a
-          ✓ regex
+          ✓ contains
           ✓ variable
 
         2 réussi(s), 0 échoué(s), 0 à remplir, sur 2

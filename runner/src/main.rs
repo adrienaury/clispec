@@ -113,7 +113,7 @@ struct RunArgs {
     /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
     /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
     /// Un test dont une variable est stable (sans `varies`), ou qui vérifie une sortie
-    /// par contains ou regex sans frontière non contrôlée, s'exécute au moins 2 fois.
+    /// par `contains`, s'exécute au moins 2 fois.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     runs: Option<u32>,
 }
@@ -422,11 +422,11 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
 }
 
 /// Nombre d'exécutions d'un test : celui demandé (1 par défaut), et au moins 2
-/// si une variable ou une sortie vérifiée en partie doit être stable, pour que
+/// si une variable ou une sortie vérifiée par `contains` doit être stable, pour que
 /// cette stabilité soit vérifiée.
 fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
     let runs = requested.unwrap_or(1);
-    if test.has_stable_vars() || test.has_stable_partial_texts() {
+    if test.has_stable_vars() || test.has_contains() {
         runs.max(2)
     } else {
         runs
@@ -439,8 +439,7 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
 /// seulement si `--runs` est demandé). Les variables sans `varies` doivent
 /// garder la valeur de la première exécution réussie, comme les sorties
-/// vérifiées par `contains` ou `regex` si aucune frontière n'est déclarée non
-/// contrôlée.
+/// vérifiées par `contains`.
 fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Verdict {
     let runs = runs_for(test, requested);
     let mut first_failure = None;
@@ -455,7 +454,7 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
                 for value in bindings.values_mut() {
                     *value = outcome.without_dir_name(value);
                 }
-                let outputs = check::partial_outputs(&test.then, &outcome);
+                let outputs = check::contains_outputs(&test.then, &outcome);
                 let observed = Observed {
                     run,
                     bindings,
@@ -506,12 +505,12 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
 struct Observed {
     run: u32,
     bindings: template::Bindings,
-    /// Sorties vérifiées seulement en partie.
+    /// Sorties vérifiées par `contains`.
     outputs: Vec<(String, String)>,
 }
 
 /// Première variable stable (sans `varies`) ou, à défaut, première sortie vérifiée
-/// en partie, qui a changé entre deux exécutions.
+/// par `contains`, qui a changé entre deux exécutions.
 fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<String> {
     let (first_run, run) = (first.run, other.run);
     let variable = test
@@ -530,12 +529,7 @@ fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<Stri
                 )
             })
         });
-    variable.or_else(|| {
-        if !test.has_stable_partial_texts() {
-            return None;
-        }
-        check::unstable_output(first_run, &first.outputs, run, &other.outputs)
-    })
+    variable.or_else(|| check::unstable_output(first_run, &first.outputs, run, &other.outputs))
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.

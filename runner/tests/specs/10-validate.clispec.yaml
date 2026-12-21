@@ -26,7 +26,13 @@ tests:
     then:
       exit: 1
       stdout: ""
-      stderr: { regex: "/tests/0 : .*'expect'" }
+      vars:
+        message: { regex: ".*'expect'.*" }
+      stderr:
+        template: |
+          ✗ a.clispec.yaml
+              /tests/0 : {{message}}
+          1 fichier(s) invalide(s) sur 1
 
   - name: les fichiers sont cherchés dans les sous-dossiers, sauf les dossiers cachés
     given:
@@ -57,3 +63,21 @@ tests:
     then:
       exit: 1
       stderr: { contains: "YAML invalide" }
+
+  - name: regex n'est pas un attendu, l'erreur montre le modèle équivalent
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              then:
+                stdout: { regex: "^v[0-9]+" }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/stdout : regex n'est pas un attendu : nomme la partie variable dans then.vars et écris la sortie avec template, par exemple vars: { version: { regex: '[0-9.]+' } } et stdout: { template: "outil {{version}}\n" }
+        1 fichier(s) invalide(s) sur 1

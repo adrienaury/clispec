@@ -5,7 +5,9 @@ tests:
     when: [--version]
     then:
       exit: 0
-      stdout: { regex: '^clispec \d+\.\d+\.\d+\n$' }
+      vars:
+        version: { regex: '\d+\.\d+\.\d+' }
+      stdout: { template: "clispec {{version}}\n" }
       stderr: ""
 
   - name: sans commande, affiche l'usage et sort en erreur

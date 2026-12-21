@@ -24,8 +24,15 @@ tests:
     when: [next, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout:
-        regex: '(?s)^Prochain test à faire passer :.*✗ premier échec.*1 test\(s\) passent avant celui-ci, sur 3\.\n$'
+      stdout: |
+        Prochain test à faire passer :
+
+        00-a.clispec.yaml — a
+          ✗ premier échec
+              $ cli-factice --exit 1
+              exit : attendu 0, obtenu 1
+
+        1 test(s) passent avant celui-ci, sur 3.
 
   - name: tout passe
     given:
