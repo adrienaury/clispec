@@ -42,6 +42,28 @@ pub struct Given {
     pub files: BTreeMap<String, String>,
     #[serde(default)]
     pub env: BTreeMap<String, Value>,
+    /// Frontières non contrôlées : nom → raison.
+    #[serde(default)]
+    pub uncontrolled: BTreeMap<Boundary, String>,
+}
+
+/// Frontière du CLI que `given` peut déclarer non contrôlée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Boundary {
+    /// Aléa sans graine.
+    Random,
+    /// Horloge.
+    Clock,
+}
+
+impl std::fmt::Display for Boundary {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Boundary::Random => "random",
+            Boundary::Clock => "clock",
+        })
+    }
 }
 
 /// Attendus d'un test. Un canal absent n'est pas vérifié.
@@ -81,9 +103,10 @@ pub enum Text {
 pub struct Var {
     /// Domaine : expression qui doit correspondre à la valeur entière.
     pub regex: String,
-    /// La valeur peut changer d'une exécution à l'autre.
-    #[serde(default)]
-    pub varies: bool,
+    /// Frontières non contrôlées dont dépend la valeur ; vide : elle est
+    /// stable d'une exécution à l'autre.
+    #[serde(default, deserialize_with = "one_or_many")]
+    pub varies: Vec<Boundary>,
     /// La valeur diffère de celle de toute autre variable `distinct` du test.
     #[serde(default)]
     pub distinct: bool,
@@ -92,11 +115,28 @@ pub struct Var {
 impl Test {
     /// Le test a-t-il une variable dont la valeur doit être stable d'une exécution à l'autre ?
     pub fn has_stable_vars(&self) -> bool {
-        self.then.vars.values().any(|var| !var.varies)
+        self.then.vars.values().any(|var| var.varies.is_empty())
+    }
+
+    /// Les sorties vérifiées par `contains` ou `regex` doivent-elles être stables ?
+    /// Oui, sauf si une frontière est déclarée non contrôlée.
+    pub fn has_stable_partial_texts(&self) -> bool {
+        self.given.uncontrolled.is_empty() && self.then.has_partial_text()
+    }
+}
+
+impl Text {
+    /// Ne vérifie qu'une partie de la sortie : le reste peut changer sans que le test échoue.
+    pub fn is_partial(&self) -> bool {
+        matches!(self, Text::Contains { .. } | Text::Regex { .. })
     }
 }
 
 impl Then {
+    fn has_partial_text(&self) -> bool {
+        self.texts().iter().any(|(_, text)| text.is_partial())
+    }
+
     /// Textes attendus de ce test, avec leur emplacement dans le fichier.
     fn texts(&self) -> Vec<(String, &Text)> {
         let mut texts = Vec::new();
@@ -121,6 +161,20 @@ where
     T: Deserialize<'de>,
 {
     Option::<T>::deserialize(deserializer).map(Some)
+}
+
+/// `varies: random` ou `varies: [clock, random]`.
+fn one_or_many<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Boundary>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany {
+        One(Boundary),
+        Many(Vec<Boundary>),
+    }
+    Ok(match OneOrMany::deserialize(deserializer)? {
+        OneOrMany::One(boundary) => vec![boundary],
+        OneOrMany::Many(boundaries) => boundaries,
+    })
 }
 
 /// Charge un fichier et renvoie la spec, ou la liste de ses erreurs.
@@ -206,6 +260,22 @@ fn check(spec: &Spec) -> Vec<String> {
             if let Err(e) = crate::template::domain(&var.regex) {
                 errors.push(format!(
                     "{at}/then/vars/{name}/regex : expression invalide : {e}"
+                ));
+            }
+            for boundary in &var.varies {
+                if !test.given.uncontrolled.contains_key(boundary) {
+                    errors.push(format!(
+                        "{at}/then/vars/{name}/varies : frontière « {boundary} » non déclarée dans given.uncontrolled"
+                    ));
+                }
+            }
+        }
+        for boundary in test.given.uncontrolled.keys() {
+            let cited = |var: &Var| var.varies.contains(boundary);
+            // Un contains ou un regex n'a pas de variable pour citer la frontière.
+            if !test.then.vars.values().any(cited) && !test.then.has_partial_text() {
+                errors.push(format!(
+                    "{at}/given/uncontrolled/{boundary} : frontière citée par aucune variable (varies), et aucun attendu contains ou regex"
                 ));
             }
         }
@@ -314,13 +384,34 @@ mod tests {
     #[test]
     fn templates_and_vars() {
         let spec = parse(
-            "name: x\ntests:\n  - name: t\n    then:\n      vars:\n        p: { regex: 'A|B', varies: true }\n      stdout: { template: '{{p}}' }\n      files:\n        f: { template: '{{p}} {{ q }}' }\n",
+            "name: x\ntests:\n  - name: t\n    given: { uncontrolled: { random: jeton } }\n    then:\n      vars:\n        p: { regex: 'A|B', varies: random }\n      stdout: { template: '{{p}}' }\n      files:\n        f: { template: '{{p}} {{ q }}' }\n",
         )
         .unwrap();
         let then = &spec.tests[0].then;
         assert!(matches!(then.stdout, Some(Some(Text::Template { .. }))));
-        assert!(then.vars["p"].varies);
+        assert_eq!(then.vars["p"].varies, [Boundary::Random]);
         assert!(!spec.tests[0].has_stable_vars());
+    }
+
+    #[test]
+    fn varies_accepts_one_boundary_or_a_list() {
+        let load = |varies: &str| {
+            parse(&format!(
+                "name: x\ntests:\n  - name: t\n    given: {{ uncontrolled: {{ random: a, clock: b }} }}\n    then:\n      vars:\n        p: {{ regex: 'A', varies: {varies} }}\n      stdout: {{ template: '{{{{p}}}}' }}\n"
+            ))
+        };
+        let spec = load("[clock, random]").unwrap();
+        assert_eq!(
+            spec.tests[0].then.vars["p"].varies,
+            [Boundary::Clock, Boundary::Random]
+        );
+        for invalid in ["true", "[]", "host", "[clock, clock]", "[host]"] {
+            let errors = load(invalid).unwrap_err();
+            assert!(
+                errors[0].starts_with("/tests/0/then/vars/p/varies"),
+                "{errors:?}"
+            );
+        }
     }
 
     #[test]

@@ -25,7 +25,7 @@ tests:
         2
 ```
 
-## Mots-clés (la liste complète : 20)
+## Mots-clés (la liste complète : 21)
 
 | Niveau | Mot-clé | Rôle |
 |---|---|---|
@@ -39,6 +39,7 @@ tests:
 | given | `stdin` | entrée standard |
 | given | `files` | fichiers présents avant l'exécution (chemin → contenu) |
 | given | `env` | variables d'environnement, les seules que reçoit le CLI |
+| given | `uncontrolled` | frontières non contrôlées : `random` ou `clock` → raison |
 | then | `exit` | code retour |
 | then | `stdout` | sortie standard |
 | then | `stderr` | sortie d'erreur |
@@ -47,7 +48,7 @@ tests:
 | valeur | `regex` | la sortie correspond à l'expression |
 | valeur | `template` | la sortie est identique au modèle, aux variables `{{nom}}` près |
 | then | `vars` | variables des modèles : nom → domaine |
-| variable | `varies` | la valeur peut changer d'une exécution à l'autre |
+| variable | `varies` | frontières non contrôlées dont dépend la valeur, qui peut alors changer d'une exécution à l'autre |
 | variable | `distinct` | la valeur diffère de celle des autres variables `distinct` |
 
 ## Règles
@@ -114,8 +115,8 @@ renuméroter.
 
 Chaque fichier a un `name` et une `description` facultative : à quoi sert
 cette spec, sur quoi elle se concentre. Avec `description`, le DSL compte
-**16 mots-clés**, et 20 avec les modèles (`template`, `vars`, `varies`,
-`distinct`, voir plus bas).
+**16 mots-clés**, et 21 avec les modèles (`template`, `vars`, `varies`,
+`distinct`) et les frontières non contrôlées (`uncontrolled`, voir plus bas).
 
 Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
 faire passer le premier qui échoue, recommencer.** Le runner l'outille sans
@@ -207,21 +208,22 @@ Règles :
 5. **`distinct: true`** : toutes les variables marquées `distinct` du test ont
    des valeurs deux à deux différentes (identifiants générés, masque qui
    garantit l'unicité).
-6. **Une valeur est stable d'une exécution à l'autre**, sauf `varies: true`.
-   C'est une conséquence directe du principe : `given` bouchonne toutes les
-   frontières du CLI, la sortie n'a donc aucune raison de changer. Un aléa
-   sans graine est une frontière non déclarée (une source d'entropie,
-   l'horloge) : la meilleure spec exige que le CLI l'expose (`--seed`, une
-   variable d'environnement). `varies` est réservé aux valeurs vraiment
-   libres, comme un UUID sans graine.
+6. **Une valeur est stable d'une exécution à l'autre**, sauf si elle cite avec
+   `varies` une frontière déclarée non contrôlée (voir
+   [plus bas](#frontières-non-contrôlées)). C'est une conséquence directe du
+   principe : `given` bouchonne toutes les frontières du CLI, la sortie n'a
+   donc aucune raison de changer.
 7. **La portée est le test, donc une exécution.** Aucune variable n'est
    partagée entre tests : « graine 1 et graine 2 donnent des résultats
    différents » oppose deux exécutions et ne s'écrit pas.
 
 ```yaml
+given:
+  uncontrolled:
+    random: "identifiants uniques entre machines : une graine créerait des doublons"
 then:
   vars:
-    id1: &id { regex: "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", varies: true, distinct: true }
+    id1: &id { regex: "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", varies: random, distinct: true }
     id2: *id
   stdout:
     template: |
@@ -297,6 +299,73 @@ l'ancienne.
 - **Des assertions statistiques** (« chaque prénom apparaît sur 100
   entrées ») : instables par nature.
 - **Des variables partagées entre tests** : elles cassent l'isolation.
+
+## Frontières non contrôlées
+
+**Toute frontière est contrôlée par `given`, ou déclarée non contrôlée avec une
+raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton de
+43 caractères base64url » est une spec complète.
+
+```yaml
+- name: génère un jeton d'API
+  given:
+    uncontrolled:
+      random: "jeton de sécurité : une graine serait une faille"
+  when: [token, new]
+  then:
+    vars:
+      jeton: { regex: "[A-Za-z0-9_-]{43}", varies: random }
+    stdout:
+      template: |
+        {{jeton}}
+```
+
+1. **La liste des frontières est fermée** : `random` (aléa sans graine) et
+   `clock` (horloge).
+2. **La raison est obligatoire.** Elle s'adresse au lecteur : pourquoi la spec
+   n'exige-t-elle pas que cette frontière soit une entrée ?
+3. **Une variable qui varie cite sa frontière** : `varies: random`, ou une liste
+   quand elle dépend de plusieurs (`varies: [clock, random]` pour un ULID ou un
+   UUIDv7). Citer une frontière non déclarée rend la spec invalide, comme
+   déclarer une frontière qui ne sert à rien.
+4. **Une sortie vérifiée par `contains` ou `regex` doit aussi être stable.** Ces
+   attendus n'ont pas de variable pour citer une frontière : ils laisseraient
+   passer en silence une sortie qui change à chaque exécution. La sortie entière
+   est donc comparée d'une exécution à l'autre, sauf si le test déclare une
+   frontière non contrôlée. Un modèle reste préférable : il dit *quelle partie*
+   de la sortie varie. Un canal absent de `then` n'est pas comparé.
+5. **La déclaration n'ouvre aucun accès.** Le CLI ne reçoit rien de plus : elle
+   rend visible un écart qui existe déjà. L'isolation du test est inchangée.
+
+### Quand déroger ?
+
+- **Aléa de sécurité** (clé, jeton, sel) : la dérogation est la bonne réponse.
+  Offrir une graine serait une faille.
+- **Autre aléa** (tirage, échantillon, masquage) : préférer une entrée contrôlée
+  (`--seed`, une variable d'environnement).
+- **Horloge** : préférer une entrée contrôlée, par exemple `SOURCE_DATE_EPOCH`
+  dans `given.env`. La dérogation `clock` sert aux CLI qui ne peuvent pas encore
+  l'accepter : la spec dit alors seulement à quoi ressemble la date.
+
+### Ce que fait le runner
+
+- `run` et `next` exécutent au moins deux fois un test qui a un `contains` ou un
+  `regex` et aucune frontière déclarée, et montrent le diff si une sortie
+  change. Le nom du répertoire du test, tiré au hasard par clispec, ne compte
+  pas comme un changement.
+- `run`, son résumé Markdown et `validate` comptent les dérogations, une par
+  test et par frontière : `Dérogations : 2 (random : 1, clock : 1)`.
+- `--strict` (`run` et `validate`) les refuse : une spec qui en déclare est
+  invalide, et aucun test n'est exécuté. `--allow random`, répétable, admet une
+  frontière malgré `--strict`.
+
+### Alternatives écartées
+
+- **`varies: true`** : il ne dit ni quelle frontière n'est pas contrôlée, ni
+  pourquoi.
+- **`host`** : le nom ou les fichiers de la machine ne varient pas d'une
+  exécution à l'autre, et les admettre affaiblirait l'isolation.
+- **`network`** : hors du périmètre de la v1 (voir ci-dessous).
 
 ## Hors périmètre de la v1
 

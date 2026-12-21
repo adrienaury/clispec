@@ -8,6 +8,7 @@ mod spec;
 mod summary;
 mod template;
 
+use std::collections::BTreeMap;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -16,7 +17,7 @@ use std::time::Duration;
 use clap::{Args, Parser, Subcommand};
 
 use crate::check::Verdict;
-use crate::spec::Spec;
+use crate::spec::{Boundary, Spec};
 
 /// Extension des fichiers de spec.
 const EXTENSION: &str = ".clispec.yaml";
@@ -40,6 +41,8 @@ enum Command {
         /// Fichiers *.clispec.yaml ou dossiers à parcourir.
         #[arg(default_value = ".")]
         paths: Vec<PathBuf>,
+        #[command(flatten)]
+        strict: StrictArgs,
     },
     /// Exécute tous les tests, dans l'ordre des chemins.
     Run(RunCommand),
@@ -53,6 +56,8 @@ enum Command {
 struct RunCommand {
     #[command(flatten)]
     args: RunArgs,
+    #[command(flatten)]
+    strict: StrictArgs,
     /// Écrit aussi un rapport JUnit XML dans ce fichier (pour la CI).
     #[arg(long, value_name = "FICHIER")]
     junit: Option<PathBuf>,
@@ -60,6 +65,38 @@ struct RunCommand {
     /// (par exemple `$GITHUB_STEP_SUMMARY` sur GitHub Actions).
     #[arg(long, value_name = "FICHIER")]
     summary: Option<PathBuf>,
+}
+
+#[derive(Args, Default)]
+struct StrictArgs {
+    /// Refuse les frontières non contrôlées (`given.uncontrolled`) :
+    /// une spec qui en déclare est invalide.
+    #[arg(long)]
+    strict: bool,
+    /// Avec --strict, frontière admise malgré tout (option répétable).
+    #[arg(long, value_name = "FRONTIÈRE", requires = "strict")]
+    allow: Vec<Boundary>,
+}
+
+impl StrictArgs {
+    /// Dérogations de la spec que --strict refuse.
+    fn refused(&self, spec: &Spec) -> Vec<String> {
+        if !self.strict {
+            return Vec::new();
+        }
+        let mut errors = Vec::new();
+        for (i, test) in spec.tests.iter().enumerate() {
+            for (boundary, reason) in &test.given.uncontrolled {
+                if !self.allow.contains(boundary) {
+                    errors.push(format!(
+                        "/tests/{i}/given/uncontrolled/{boundary} : dérogation refusée par --strict (raison : {})",
+                        reason.trim()
+                    ));
+                }
+            }
+        }
+        errors
+    }
 }
 
 #[derive(Args)]
@@ -75,7 +112,8 @@ struct RunArgs {
     timeout: u64,
     /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
     /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
-    /// Un test dont une variable est stable (sans `varies`) s'exécute au moins 2 fois.
+    /// Un test dont une variable est stable (sans `varies`), ou qui vérifie une sortie
+    /// par contains ou regex sans frontière non contrôlée, s'exécute au moins 2 fois.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     runs: Option<u32>,
 }
@@ -84,39 +122,52 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let style = Style::detect();
     let code = match cli.command {
-        Command::Validate { paths } => validate(&paths, &style),
+        Command::Validate { paths, strict } => validate(&paths, &strict, &style),
         Command::Run(cmd) => {
             let reports = Reports {
                 junit: cmd.junit.as_deref(),
                 summary: cmd.summary.as_deref(),
             };
-            run(&cmd.args, false, &reports, &style)
+            run(&cmd.args, &cmd.strict, false, &reports, &style)
         }
-        Command::Next(args) => run(&args, true, &Reports::default(), &style),
+        Command::Next(args) => run(
+            &args,
+            &StrictArgs::default(),
+            true,
+            &Reports::default(),
+            &style,
+        ),
         Command::Fill(args) => fill(&args, &style),
     };
     ExitCode::from(code)
 }
 
-fn validate(paths: &[PathBuf], style: &Style) -> u8 {
+fn validate(paths: &[PathBuf], strict: &StrictArgs, style: &Style) -> u8 {
     let files = match discover(paths) {
         Ok(files) => files,
         Err(e) => return error(&e),
     };
-    let (_, invalid) = load_all(&files, style);
+    let (specs, invalid) = load_all(&files, strict, style);
     if invalid > 0 {
         eprintln!("{invalid} fichier(s) invalide(s) sur {}", files.len());
         FAILED
     } else {
         println!("{} fichier(s) valide(s)", files.len());
+        if let Some(line) = derogations(&specs) {
+            println!("{line}");
+        }
         OK
     }
 }
 
 /// Charge les specs et les options d'exécution ; en cas d'erreur, le code de sortie.
-fn prepare(args: &RunArgs, style: &Style) -> Result<(Vec<(PathBuf, Spec)>, exec::Options), u8> {
+fn prepare(
+    args: &RunArgs,
+    strict: &StrictArgs,
+    style: &Style,
+) -> Result<(Vec<(PathBuf, Spec)>, exec::Options), u8> {
     let files = discover(&args.paths).map_err(|e| error(&e))?;
-    let (specs, invalid) = load_all(&files, style);
+    let (specs, invalid) = load_all(&files, strict, style);
     if invalid > 0 {
         eprintln!("{invalid} fichier(s) invalide(s) : aucun test exécuté");
         return Err(ERROR);
@@ -138,8 +189,14 @@ struct Reports<'a> {
     summary: Option<&'a Path>,
 }
 
-fn run(args: &RunArgs, stop_at_first: bool, reports: &Reports, style: &Style) -> u8 {
-    let (specs, options) = match prepare(args, style) {
+fn run(
+    args: &RunArgs,
+    strict: &StrictArgs,
+    stop_at_first: bool,
+    reports: &Reports,
+    style: &Style,
+) -> u8 {
+    let (specs, options) = match prepare(args, strict, style) {
         Ok(prepared) => prepared,
         Err(code) => return code,
     };
@@ -220,7 +277,7 @@ fn run(args: &RunArgs, stop_at_first: bool, reports: &Reports, style: &Style) ->
         return error(&format!("--junit {} : {e}", path.display()));
     }
     if let Some(path) = reports.summary
-        && let Err(e) = summary::append(path, &suites)
+        && let Err(e) = summary::append(path, &suites, derogations(&specs).as_deref())
     {
         return error(&format!("--summary {} : {e}", path.display()));
     }
@@ -234,12 +291,33 @@ fn run(args: &RunArgs, stop_at_first: bool, reports: &Reports, style: &Style) ->
         "{} réussi(s), {} échoué(s), {} à remplir, sur {total}",
         counts.passed, counts.failed, counts.pending
     );
+    if let Some(line) = derogations(&specs) {
+        println!("{line}");
+    }
     if counts.failed > 0 { FAILED } else { OK }
+}
+
+/// Bilan des dérogations : une par test et par frontière non contrôlée ; `None` sans dérogation.
+fn derogations(specs: &[(PathBuf, Spec)]) -> Option<String> {
+    let mut counts = BTreeMap::new();
+    for boundary in specs
+        .iter()
+        .flat_map(|(_, spec)| &spec.tests)
+        .flat_map(|test| test.given.uncontrolled.keys())
+    {
+        *counts.entry(boundary).or_insert(0) += 1;
+    }
+    if counts.is_empty() {
+        return None;
+    }
+    let total: usize = counts.values().sum();
+    let details: Vec<String> = counts.iter().map(|(b, n)| format!("{b} : {n}")).collect();
+    Some(format!("Dérogations : {total} ({})", details.join(", ")))
 }
 
 fn fill(args: &RunArgs, style: &Style) -> u8 {
     let runs = args.runs.unwrap_or(2);
-    let (specs, options) = match prepare(args, style) {
+    let (specs, options) = match prepare(args, &StrictArgs::default(), style) {
         Ok(prepared) => prepared,
         Err(code) => return code,
     };
@@ -344,10 +422,11 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
 }
 
 /// Nombre d'exécutions d'un test : celui demandé (1 par défaut), et au moins 2
-/// si une variable doit être stable, pour que cette stabilité soit vérifiée.
+/// si une variable ou une sortie vérifiée en partie doit être stable, pour que
+/// cette stabilité soit vérifiée.
 fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
     let runs = requested.unwrap_or(1);
-    if test.has_stable_vars() {
+    if test.has_stable_vars() || test.has_stable_partial_texts() {
         runs.max(2)
     } else {
         runs
@@ -359,18 +438,32 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// L'échec rapporté est celui de la première exécution qui échoue, précédé du
 /// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
 /// seulement si `--runs` est demandé). Les variables sans `varies` doivent
-/// garder la valeur de la première exécution réussie.
+/// garder la valeur de la première exécution réussie, comme les sorties
+/// vérifiées par `contains` ou `regex` si aucune frontière n'est déclarée non
+/// contrôlée.
 fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Verdict {
     let runs = runs_for(test, requested);
     let mut first_failure = None;
     let mut failed = 0;
     let mut pending = None;
-    let mut reference: Option<(u32, template::Bindings)> = None;
+    let mut reference: Option<Observed> = None;
     let mut unstable = None;
     for run in 1..=runs {
-        let (verdict, bindings) = match exec::run(test, options) {
-            Ok(outcome) => check::verdict(&test.then, &outcome),
-            Err(e) => (Verdict::Fail(vec![e]), template::Bindings::new()),
+        let (verdict, observed) = match exec::run(test, options) {
+            Ok(outcome) => {
+                let (verdict, mut bindings) = check::verdict(&test.then, &outcome);
+                for value in bindings.values_mut() {
+                    *value = outcome.without_dir_name(value);
+                }
+                let outputs = check::partial_outputs(&test.then, &outcome);
+                let observed = Observed {
+                    run,
+                    bindings,
+                    outputs,
+                };
+                (verdict, observed)
+            }
+            Err(e) => (Verdict::Fail(vec![e]), Observed::default()),
         };
         match verdict {
             Verdict::Fail(failures) => {
@@ -382,9 +475,9 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
             Verdict::Pass => {}
         }
         match &reference {
-            None => reference = Some((run, bindings)),
-            Some((first_run, first)) if unstable.is_none() => {
-                unstable = changed(test, *first_run, first, run, &bindings);
+            None => reference = Some(observed),
+            Some(first) if unstable.is_none() => {
+                unstable = changed(test, first, &observed);
             }
             Some(_) => {}
         }
@@ -408,27 +501,41 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
     }
 }
 
-/// Première variable stable (sans `varies`) dont la valeur a changé entre deux exécutions.
-fn changed(
-    test: &spec::Test,
-    first_run: u32,
-    first: &template::Bindings,
+/// Ce qu'on compare d'une exécution à l'autre.
+#[derive(Default)]
+struct Observed {
     run: u32,
-    bindings: &template::Bindings,
-) -> Option<String> {
-    test.then
+    bindings: template::Bindings,
+    /// Sorties vérifiées seulement en partie.
+    outputs: Vec<(String, String)>,
+}
+
+/// Première variable stable (sans `varies`) ou, à défaut, première sortie vérifiée
+/// en partie, qui a changé entre deux exécutions.
+fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<String> {
+    let (first_run, run) = (first.run, other.run);
+    let variable = test
+        .then
         .vars
         .iter()
-        .filter(|(_, var)| !var.varies)
+        .filter(|(_, var)| var.varies.is_empty())
         .find_map(|(name, _)| {
-            let (a, b) = (first.get(name)?, bindings.get(name)?);
+            let (a, b) = (first.bindings.get(name)?, other.bindings.get(name)?);
             (a != b).then(|| {
                 format!(
                     "valeur instable : « {name} » vaut « {a} » à l'exécution {first_run}, \
-                     « {b} » à l'exécution {run} (déclare-la varies: true si c'est voulu)"
+                     « {b} » à l'exécution {run} \
+                     (contrôle la frontière dont elle dépend, ou déclare-la dans \
+                     given.uncontrolled et cite-la avec varies)"
                 )
             })
-        })
+        });
+    variable.or_else(|| {
+        if !test.has_stable_partial_texts() {
+            return None;
+        }
+        check::unstable_output(first_run, &first.outputs, run, &other.outputs)
+    })
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.
@@ -489,11 +596,23 @@ struct Counts {
 }
 
 /// Charge chaque fichier ; affiche les erreurs des fichiers invalides.
-fn load_all(files: &[PathBuf], style: &Style) -> (Vec<(PathBuf, Spec)>, usize) {
+fn load_all(
+    files: &[PathBuf],
+    strict: &StrictArgs,
+    style: &Style,
+) -> (Vec<(PathBuf, Spec)>, usize) {
     let mut specs = Vec::new();
     let mut invalid = 0;
     for path in files {
-        match spec::load(path) {
+        let loaded = spec::load(path).and_then(|spec| {
+            let refused = strict.refused(&spec);
+            if refused.is_empty() {
+                Ok(spec)
+            } else {
+                Err(refused)
+            }
+        });
+        match loaded {
             Ok(spec) => specs.push((path.clone(), spec)),
             Err(errors) => {
                 invalid += 1;

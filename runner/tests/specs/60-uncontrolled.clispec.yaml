@@ -1,0 +1,293 @@
+name: Frontières non contrôlées
+description: |
+  given.uncontrolled déclare, avec une raison, une frontière que le test ne
+  contrôle pas (random, clock). Une variable qui dépend d'elle la cite avec
+  varies. Sans déclaration, une sortie vérifiée par contains ou regex doit être
+  stable d'une exécution à l'autre. Ces dérogations sont comptées dans le rapport, et --strict les refuse.
+tests:
+  - name: une variable peut dépendre d'une ou de plusieurs frontières déclarées
+    given:
+      files:
+        a.clispec.yaml: &deux |
+          name: a
+          tests:
+            - name: jeton
+              given:
+                uncontrolled:
+                  random: "jeton de sécurité : une graine serait une faille"
+              when: [--random]
+              then:
+                vars:
+                  jeton: { regex: "[0-9-]+", varies: random }
+                stdout: { template: "{{jeton}}\n" }
+            - name: ulid
+              given:
+                uncontrolled:
+                  random: identifiant unique
+                  clock: identifiant ordonné par date
+              when: [--random]
+              then:
+                vars:
+                  ulid: { regex: "[0-9-]+", varies: [clock, random] }
+                stdout: { template: "{{ulid}}\n" }
+    when: [run, --cli, __CLI_FACTICE__, --runs, "3"]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ jeton
+          ✓ ulid
+
+        2 réussi(s), 0 échoué(s), 0 à remplir, sur 2
+        Dérogations : 3 (random : 2, clock : 1)
+      stderr: ""
+
+  - name: validate compte aussi les dérogations
+    given:
+      files:
+        a.clispec.yaml: *deux
+    when: [validate]
+    then:
+      exit: 0
+      stdout: |
+        1 fichier(s) valide(s)
+        Dérogations : 3 (random : 2, clock : 1)
+      stderr: ""
+
+  - name: une frontière citée mais non déclarée, ou déclarée mais inutile, rend la spec invalide
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given:
+                uncontrolled: { clock: date du jour }
+              then:
+                vars:
+                  id: { regex: x, varies: random }
+                stdout: { template: "{{id}}" }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/vars/id/varies : frontière « random » non déclarée dans given.uncontrolled
+            /tests/0/given/uncontrolled/clock : frontière citée par aucune variable (varies), et aucun attendu contains ou regex
+        1 fichier(s) invalide(s) sur 1
+
+  - name: la liste des frontières est fermée
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given: { uncontrolled: { host: nom de la machine } }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: { regex: "/tests/0/given/uncontrolled : .*'host'" }
+
+  - name: la raison est obligatoire
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given: { uncontrolled: { random: " " } }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: { contains: "/tests/0/given/uncontrolled/random : " }
+
+  - name: "varies: true ne dit pas de quelle frontière la valeur dépend"
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              then:
+                vars:
+                  id: { regex: x, varies: true }
+                stdout: { template: "{{id}}" }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: { contains: "/tests/0/then/vars/id/varies : " }
+
+  - name: --strict refuse les dérogations, sans exécuter de test
+    given:
+      files:
+        a.clispec.yaml: *deux
+    when: [run, --cli, __CLI_FACTICE__, --strict]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/given/uncontrolled/random : dérogation refusée par --strict (raison : jeton de sécurité : une graine serait une faille)
+            /tests/1/given/uncontrolled/random : dérogation refusée par --strict (raison : identifiant unique)
+            /tests/1/given/uncontrolled/clock : dérogation refusée par --strict (raison : identifiant ordonné par date)
+        1 fichier(s) invalide(s) : aucun test exécuté
+
+  - name: --allow admet une frontière malgré --strict
+    given:
+      files:
+        a.clispec.yaml: *deux
+    when: [validate, --strict, --allow, random]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/1/given/uncontrolled/clock : dérogation refusée par --strict (raison : identifiant ordonné par date)
+        1 fichier(s) invalide(s) sur 1
+
+  - name: --allow est répétable
+    given:
+      files:
+        a.clispec.yaml: *deux
+    when: [validate, --strict, --allow, random, --allow, clock]
+    then:
+      exit: 0
+      stdout: |
+        1 fichier(s) valide(s)
+        Dérogations : 3 (random : 2, clock : 1)
+      stderr: ""
+
+  - name: --allow n'a de sens qu'avec --strict
+    given:
+      files:
+        a.clispec.yaml: *deux
+    when: [validate, --allow, random]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: { contains: "--strict" }
+
+  - name: une sortie vérifiée par regex ou contains doit être stable
+    given:
+      uncontrolled: { random: le rapport cite les valeurs tirées par cli-factice }
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: regex
+              when: [--stdout, "id=", --random]
+              then:
+                stdout: { regex: "^id=[0-9-]+\n$" }
+            - name: contains dans un fichier
+              when: [--write-random, id.txt]
+              then:
+                files:
+                  id.txt: { contains: "-" }
+            - name: non vérifiée
+              when: [--random]
+              then:
+                exit: 0
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      vars:
+        a: &id { regex: "[0-9-]+", varies: random, distinct: true }
+        b: *id
+        c: *id
+        d: *id
+      stdout:
+        template: |
+          a.clispec.yaml — a
+            ✗ regex
+                $ cli-factice --stdout 'id=' --random
+                stdout : la sortie change d'une exécution à l'autre
+                --- exécution 1
+                +++ exécution 2
+                @@ -1 +1 @@
+                -id={{a}}
+                +id={{b}}
+                contrôle la frontière dont cette sortie dépend, ou déclare-la dans given.uncontrolled
+            ✗ contains dans un fichier
+                $ cli-factice --write-random id.txt
+                fichier id.txt : la sortie change d'une exécution à l'autre
+                --- exécution 1
+                +++ exécution 2
+                @@ -1 +1 @@
+                -{{c}}
+                \ No newline at end of file
+                +{{d}}
+                \ No newline at end of file
+                contrôle la frontière dont cette sortie dépend, ou déclare-la dans given.uncontrolled
+            ✓ non vérifiée
+
+          1 réussi(s), 2 échoué(s), 0 à remplir, sur 3
+
+  - name: une frontière déclarée autorise une sortie regex à changer
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given: { uncontrolled: { random: identifiant libre } }
+              when: [--random]
+              then:
+                stdout: { regex: "^[0-9-]+\n$" }
+    when: [run, --cli, __CLI_FACTICE__, --runs, "3"]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        Dérogations : 1 (random : 1)
+
+  - name: le répertoire du test, tiré au hasard par clispec, ne compte pas comme un changement
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: regex
+              when: [--cwd]
+              then:
+                stdout: { regex: "." }
+            - name: variable
+              when: [--cwd]
+              then:
+                vars:
+                  dossier: { regex: ".+" }
+                stdout: { template: "{{dossier}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ regex
+          ✓ variable
+
+        2 réussi(s), 0 échoué(s), 0 à remplir, sur 2
+
+  - name: le résumé Markdown compte les dérogations
+    given:
+      files:
+        a.clispec.yaml: *deux
+    when: [run, --cli, __CLI_FACTICE__, --summary, resume.md]
+    then:
+      exit: 0
+      files:
+        resume.md: |+
+          ### ✅ clispec : 2 réussi(s), 0 échoué(s), 0 à remplir, sur 2
+
+          | Spec | Réussis | Échoués | À remplir |
+          |---|---:|---:|---:|
+          | ✅ `a.clispec.yaml` — a | 2 | 0 | 0 |
+
+          Dérogations : 3 (random : 2, clock : 1)
+

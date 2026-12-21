@@ -92,6 +92,7 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
                     "ne correspond pas au modèle",
                     "modèle",
                     &expected,
+                    "obtenu",
                     &outputs[output].text
                 )
             )),
@@ -113,6 +114,60 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
         Verdict::Pass
     };
     (verdict, bindings)
+}
+
+/// Sorties vérifiées seulement en partie (`contains`, `regex`) : emplacement → texte entier.
+///
+/// Ce que ces attendus ne vérifient pas peut changer d'une exécution à l'autre
+/// sans faire échouer le test : on compare donc ces sorties entre elles.
+pub fn partial_outputs(then: &Then, outcome: &Outcome) -> Vec<(String, String)> {
+    let mut outputs = Vec::new();
+    let mut push = |label: String, bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        outputs.push((label, outcome.without_dir_name(&text)));
+    };
+    for (channel, expected, actual) in [
+        ("stdout", &then.stdout, &outcome.stdout),
+        ("stderr", &then.stderr, &outcome.stderr),
+    ] {
+        if matches!(expected, Some(Some(text)) if text.is_partial()) {
+            push(channel.to_owned(), actual);
+        }
+    }
+    for (name, expected) in &then.files {
+        if matches!(expected, Some(text) if text.is_partial())
+            && let Some(FileState::Content(content)) = outcome.files.get(name)
+        {
+            push(format!("fichier {name}"), content);
+        }
+    }
+    outputs
+}
+
+/// Première sortie qui diffère entre deux exécutions, avec son diff.
+pub fn unstable_output(
+    first_run: u32,
+    first: &[(String, String)],
+    run: u32,
+    outputs: &[(String, String)],
+) -> Option<String> {
+    first
+        .iter()
+        .zip(outputs)
+        .find(|((_, a), (_, b))| a != b)
+        .map(|((label, a), (_, b))| {
+            format!(
+                "{label} : {}\ncontrôle la frontière dont cette sortie dépend, ou déclare-la \
+                 dans given.uncontrolled",
+                diff_with(
+                    "la sortie change d'une exécution à l'autre",
+                    &format!("exécution {first_run}"),
+                    a,
+                    &format!("exécution {run}"),
+                    b
+                )
+            )
+        })
 }
 
 /// `None` si le texte correspond, sinon l'explication de l'écart.
@@ -138,15 +193,21 @@ pub fn compare(expected: &Text, actual: &str) -> Option<String> {
 }
 
 fn diff(expected: &str, actual: &str) -> String {
-    diff_with("différent de l'attendu", "attendu", expected, actual)
+    diff_with(
+        "différent de l'attendu",
+        "attendu",
+        expected,
+        "obtenu",
+        actual,
+    )
 }
 
-fn diff_with(title: &str, label: &str, expected: &str, actual: &str) -> String {
-    let diff = TextDiff::from_lines(expected, actual);
+fn diff_with(title: &str, old_label: &str, old: &str, new_label: &str, new: &str) -> String {
+    let diff = TextDiff::from_lines(old, new);
     let body = diff
         .unified_diff()
         .context_radius(3)
-        .header(label, "obtenu")
+        .header(old_label, new_label)
         .to_string();
     format!("{title}\n{}", body.trim_end())
 }
@@ -204,6 +265,7 @@ mod tests {
             stdout: stdout.as_bytes().to_vec(),
             stderr: Vec::new(),
             files: Default::default(),
+            dir_name: String::new(),
         }
     }
 
@@ -255,7 +317,7 @@ mod tests {
             "p".into(),
             crate::spec::Var {
                 regex: "A|B".into(),
-                varies: false,
+                varies: Vec::new(),
                 distinct: false,
             },
         );

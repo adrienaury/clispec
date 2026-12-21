@@ -45,9 +45,27 @@
           "type": "object",
           "description": "Variables d'environnement : les seules que reçoit le CLI testé, rien n'est hérité de l'hôte.",
           "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "uncontrolled": {
+          "type": "object",
+          "description": "Frontières que given ne contrôle pas : nom -> raison. Chaque entrée est une dérogation, comptée dans le rapport.",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "random": {
+              "$ref": "#/$defs/reason",
+              "description": "Aléa sans graine : pourquoi la spec n'exige pas de graine."
+            },
+            "clock": {
+              "$ref": "#/$defs/reason",
+              "description": "Horloge : pourquoi la spec n'exige pas que l'heure soit une entrée."
+            }
+          }
         }
       }
     },
+    "reason": { "type": "string", "pattern": "\\S" },
+    "boundary": { "enum": ["random", "clock"] },
     "then": {
       "type": "object",
       "additionalProperties": false,
@@ -109,8 +127,13 @@
           "description": "Domaine de la variable : expression qui doit correspondre à la valeur entière."
         },
         "varies": {
-          "type": "boolean",
-          "description": "La valeur peut changer d'une exécution à l'autre (par défaut, elle est stable)."
+          "type": ["string", "array"],
+          "description": "Frontière, ou liste de frontières, dont dépend la valeur : elle peut alors changer d'une exécution à l'autre (par défaut, elle est stable). Chacune est déclarée dans given.uncontrolled.",
+          "if": { "type": "string" },
+          "then": { "$ref": "#/$defs/boundary" },
+          "items": { "$ref": "#/$defs/boundary" },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "distinct": {
           "type": "boolean",

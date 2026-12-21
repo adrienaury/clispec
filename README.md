@@ -79,7 +79,7 @@ un identifiant généré), on spécifie ses **propriétés** avec un modèle :
 `template` compare la sortie à l'identique, sauf ses variables `{{nom}}`,
 déclarées dans `then.vars` avec un domaine. Une variable a une seule valeur
 dans tout le test (stdout, stderr et fichiers), et cette valeur est stable
-d'une exécution à l'autre, sauf `varies: true`.
+d'une exécution à l'autre.
 
 ```yaml
 then:
@@ -101,6 +101,29 @@ then:
 `varies`, pour vérifier cette stabilité. La conception complète, avec
 `distinct`, est dans [schema-design.md](docs/schema-design.md#valeurs-que-la-spec-ne-peut-pas-écrire--modèles-et-variables).
 
+Certaines frontières ne doivent pas être contrôlées : offrir une graine à un
+générateur de jetons serait une faille. Elles se déclarent dans
+`given.uncontrolled`, avec une raison, et la variable qui en dépend les cite :
+
+```yaml
+given:
+  uncontrolled:
+    random: "jeton de sécurité : une graine serait une faille"
+when: [token, new]
+then:
+  vars:
+    jeton: { regex: "[A-Za-z0-9_-]{43}", varies: random }
+  stdout: { template: "{{jeton}}\n" }
+```
+
+Sans déclaration, la sortie doit être stable, y compris quand elle est vérifiée
+par `contains` ou `regex` : clispec exécute ces tests au moins deux fois et
+signale une sortie qui change.
+
+Les frontières sont `random` et `clock`. Le rapport compte ces dérogations, et
+`--strict` (avec `run` ou `validate`) les refuse, sauf celles qu'admet
+`--allow random` ([conception](docs/schema-design.md#frontières-non-contrôlées)).
+
 `clispec fill` sert aux **vecteurs de référence** : les valeurs exactes d'un
 générateur à graine fixée, quand la reproductibilité entre versions fait partie
 du contrat. On les écrit dans un test séparé, à côté du test à modèle qui reste
@@ -110,7 +133,8 @@ fichier. Il refuse si la sortie change d'une exécution à l'autre (`--runs`, 2
 par défaut) ou si le test échoue déjà sur ses autres attendus.
 
 `--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut,
-2 au moins pour un test à variables stables).
+2 au moins pour un test à variables stables, ou à `contains` ou `regex` sans
+frontière déclarée).
 Un test échoue si une seule exécution échoue, et le rapport l'indique
 (« instable : échoue 4 fois sur 20 exécutions »). Un test instable révèle une
 spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
