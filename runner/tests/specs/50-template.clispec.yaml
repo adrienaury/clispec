@@ -127,8 +127,15 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout:
-        regex: "(?s)✓ libres\n  ✗ distinct\n.*« i » \\(stdout, ligne 1\\) et « j » \\(stdout, ligne 1\\) valent toutes deux « a », alors qu'elles sont déclarées distinct"
+      stdout: |
+        a.clispec.yaml — a
+          ✓ libres
+          ✗ distinct
+              $ cli-factice --stdout 'a a
+        '
+              variables incohérentes : « i » (stdout, ligne 1) et « j » (stdout, ligne 1) valent toutes deux « a », alors qu'elles sont déclarées distinct
+
+        1 réussi(s), 1 échoué(s), 0 à remplir, sur 2
 
   - name: une valeur qui change d'une exécution à l'autre échoue, même sans --runs
     given:
@@ -146,8 +153,17 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
+      vars:
+        a: &id { regex: "[0-9-]+", varies: random, distinct: true }
+        b: *id
       stdout:
-        regex: "valeur instable : « id » vaut « [0-9-]+ » à l'exécution 1, « [0-9-]+ » à l'exécution 2 \\(contrôle la frontière dont elle dépend, ou déclare-la dans given.uncontrolled et cite-la avec varies\\)"
+        template: &instable |
+          a.clispec.yaml — a
+            ✗ t
+                $ cli-factice --stdout 'id=' --random
+                valeur instable : « id » vaut « {{a}} » à l'exécution 1, « {{b}} » à l'exécution 2 (contrôle la frontière dont elle dépend, ou déclare-la dans given.uncontrolled et cite-la avec varies)
+
+          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
   - name: --runs 1 n'empêche pas de vérifier la stabilité
     given:
@@ -165,7 +181,8 @@ tests:
     when: [run, --cli, __CLI_FACTICE__, --runs, "1"]
     then:
       exit: 1
-      stdout: { contains: "valeur instable" }
+      vars: { a: *id, b: *id }
+      stdout: { template: *instable }
 
   - name: varies autorise une valeur différente à chaque exécution, pas dans une même exécution
     given:
@@ -222,7 +239,13 @@ tests:
     when: [validate, a.clispec.yaml]
     then:
       exit: 1
-      stderr: { regex: "/tests/0/then/vars/p : .*regex" }
+      vars:
+        message: { regex: ".*regex.*" }
+      stderr:
+        template: |
+          ✗ a.clispec.yaml
+              /tests/0/then/vars/p : {{message}}
+          1 fichier(s) invalide(s) sur 1
 
   - name: fill ne touche pas aux modèles
     given:

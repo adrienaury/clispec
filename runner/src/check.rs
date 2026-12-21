@@ -116,11 +116,11 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
     (verdict, bindings)
 }
 
-/// Sorties vérifiées seulement en partie (`contains`, `regex`) : emplacement → texte entier.
+/// Sorties vérifiées par `contains` : emplacement → texte entier.
 ///
-/// Ce que ces attendus ne vérifient pas peut changer d'une exécution à l'autre
+/// Ce que cet attendu ne vérifie pas peut changer d'une exécution à l'autre
 /// sans faire échouer le test : on compare donc ces sorties entre elles.
-pub fn partial_outputs(then: &Then, outcome: &Outcome) -> Vec<(String, String)> {
+pub fn contains_outputs(then: &Then, outcome: &Outcome) -> Vec<(String, String)> {
     let mut outputs = Vec::new();
     let mut push = |label: String, bytes: &[u8]| {
         let text = String::from_utf8_lossy(bytes);
@@ -130,12 +130,12 @@ pub fn partial_outputs(then: &Then, outcome: &Outcome) -> Vec<(String, String)> 
         ("stdout", &then.stdout, &outcome.stdout),
         ("stderr", &then.stderr, &outcome.stderr),
     ] {
-        if matches!(expected, Some(Some(text)) if text.is_partial()) {
+        if matches!(expected, Some(Some(Text::Contains { .. }))) {
             push(channel.to_owned(), actual);
         }
     }
     for (name, expected) in &then.files {
-        if matches!(expected, Some(text) if text.is_partial())
+        if matches!(expected, Some(Text::Contains { .. }))
             && let Some(FileState::Content(content)) = outcome.files.get(name)
         {
             push(format!("fichier {name}"), content);
@@ -157,8 +157,8 @@ pub fn unstable_output(
         .find(|((_, a), (_, b))| a != b)
         .map(|((label, a), (_, b))| {
             format!(
-                "{label} : {}\ncontrôle la frontière dont cette sortie dépend, ou déclare-la \
-                 dans given.uncontrolled",
+                "{label} : {}\ncontrôle la frontière dont cette sortie dépend, ou remplace \
+                 contains par un template dont une variable la cite (varies)",
                 diff_with(
                     "la sortie change d'une exécution à l'autre",
                     &format!("exécution {first_run}"),
@@ -180,14 +180,6 @@ pub fn compare(expected: &Text, actual: &str) -> Option<String> {
             "devrait contenir « {contains} »\n{}",
             quote(actual)
         )),
-        Text::Regex { regex } => match regex::Regex::new(regex) {
-            Ok(re) if re.is_match(actual) => None,
-            Ok(_) => Some(format!(
-                "devrait correspondre à /{regex}/\n{}",
-                quote(actual)
-            )),
-            Err(e) => Some(format!("expression invalide : {e}")),
-        },
         Text::Template { .. } => Some("modèle comparé hors de son test".into()),
     }
 }
@@ -246,17 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn contains_and_regex() {
+    fn contains() {
         let contains = Text::Contains {
             contains: "missing".into(),
         };
         assert!(compare(&contains, "file missing.txt").is_none());
         assert!(compare(&contains, "ok").is_some());
-        let regex = Text::Regex {
-            regex: r"^v\d+".into(),
-        };
-        assert!(compare(&regex, "v12\n").is_none());
-        assert!(compare(&regex, "x v12").is_some());
     }
 
     fn outcome(code: i32, stdout: &str) -> Outcome {

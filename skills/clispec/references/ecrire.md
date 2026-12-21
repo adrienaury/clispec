@@ -43,9 +43,9 @@ le CLI sera implémenté.
 - **Du simple au complexe** dans chaque fichier : cas nominal, variantes, erreurs.
 - **`given` complet** : tout ce dont le CLI a besoin y figure. Rien n'est hérité
   de l'hôte, pas même `PATH` (sauf `SystemRoot` sous Windows, transmis d'office).
-- **Valeurs exactes** : écris la sortie attendue entière. Réserve `contains` et
-  `regex` aux parties réellement variables, et demande-toi d'abord si elles
-  devraient l'être.
+- **Valeurs exactes** : écris la sortie attendue entière. Si une
+  partie varie vraiment, écris un `template` (section 5), et demande-toi d'abord
+  si elle devrait varier. Réserve `contains` aux textes qu'il ne faut pas figer.
 - **Exiger aussi ce qui doit être vide** : `stderr: ""` en cas de succès,
   `stdout: ""` en cas d'erreur, sinon ces canaux ne sont pas vérifiés.
 - **Code retour exact** : `exit: 2`, pas « non nul ». Choisis une convention

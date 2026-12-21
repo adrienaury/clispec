@@ -10,6 +10,11 @@ use serde_json::Value;
 /// JSON Schema du format, partagé avec l'éditeur et les agents.
 const SCHEMA: &str = include_str!("../../schema/clispec.schema.json");
 
+/// Message pour un `regex` en position d'attendu.
+const REGEX_REMOVED: &str = "regex n'est pas un attendu : nomme la partie variable dans then.vars \
+    et écris la sortie avec template, par exemple \
+    vars: { version: { regex: '[0-9.]+' } } et stdout: { template: \"outil {{version}}\\n\" }";
+
 /// Un fichier de spec chargé et validé.
 #[derive(Debug, Deserialize)]
 pub struct Spec {
@@ -92,8 +97,6 @@ pub enum Text {
     Exact(String),
     /// La sortie contient ce texte.
     Contains { contains: String },
-    /// La sortie correspond à l'expression régulière.
-    Regex { regex: String },
     /// Identique au modèle, aux variables `{{nom}}` près.
     Template { template: String },
 }
@@ -118,25 +121,17 @@ impl Test {
         self.then.vars.values().any(|var| var.varies.is_empty())
     }
 
-    /// Les sorties vérifiées par `contains` ou `regex` doivent-elles être stables ?
-    /// Oui, sauf si une frontière est déclarée non contrôlée.
-    pub fn has_stable_partial_texts(&self) -> bool {
-        self.given.uncontrolled.is_empty() && self.then.has_partial_text()
-    }
-}
-
-impl Text {
-    /// Ne vérifie qu'une partie de la sortie : le reste peut changer sans que le test échoue.
-    pub fn is_partial(&self) -> bool {
-        matches!(self, Text::Contains { .. } | Text::Regex { .. })
+    /// Le test vérifie-t-il une sortie par `contains` ? Elle doit alors être stable
+    /// en entier : `contains` ne peut pas citer la frontière dont le reste dépend.
+    pub fn has_contains(&self) -> bool {
+        let texts = self.then.texts();
+        texts
+            .iter()
+            .any(|(_, text)| matches!(text, Text::Contains { .. }))
     }
 }
 
 impl Then {
-    fn has_partial_text(&self) -> bool {
-        self.texts().iter().any(|(_, text)| text.is_partial())
-    }
-
     /// Textes attendus de ce test, avec leur emplacement dans le fichier.
     fn texts(&self) -> Vec<(String, &Text)> {
         let mut texts = Vec::new();
@@ -197,6 +192,9 @@ pub fn parse(text: &str) -> Result<Spec, Vec<String>> {
         .iter_errors(&value)
         .map(|e| {
             let at = e.instance_path().to_string();
+            if is_regex_expectation(&at, e.instance()) {
+                return format!("{at} : {REGEX_REMOVED}");
+            }
             let at = if at.is_empty() { "/".to_owned() } else { at };
             format!("{at} : {e}")
         })
@@ -239,7 +237,6 @@ fn check(spec: &Spec) -> Vec<String> {
         }
         let mut used = std::collections::BTreeSet::new();
         for (place, text) in test.then.texts() {
-            check_text(text, &format!("{at}/{place}"), &mut errors);
             if let Text::Template { template } = text {
                 for name in crate::template::names(template) {
                     // Une variable non déclarée n'est signalée qu'à sa première occurrence.
@@ -272,10 +269,9 @@ fn check(spec: &Spec) -> Vec<String> {
         }
         for boundary in test.given.uncontrolled.keys() {
             let cited = |var: &Var| var.varies.contains(boundary);
-            // Un contains ou un regex n'a pas de variable pour citer la frontière.
-            if !test.then.vars.values().any(cited) && !test.then.has_partial_text() {
+            if !test.then.vars.values().any(cited) {
                 errors.push(format!(
-                    "{at}/given/uncontrolled/{boundary} : frontière citée par aucune variable (varies), et aucun attendu contains ou regex"
+                    "{at}/given/uncontrolled/{boundary} : frontière citée par aucune variable (varies)"
                 ));
             }
         }
@@ -283,12 +279,12 @@ fn check(spec: &Spec) -> Vec<String> {
     errors
 }
 
-fn check_text(text: &Text, at: &str, errors: &mut Vec<String>) {
-    if let Text::Regex { regex } = text
-        && let Err(e) = regex::Regex::new(regex)
-    {
-        errors.push(format!("{at}/regex : expression invalide : {e}"));
-    }
+/// `regex` a été un attendu jusqu'à la 0.2 : l'erreur montre comment le remplacer.
+fn is_regex_expectation(at: &str, value: &Value) -> bool {
+    let Some((_, expected)) = at.split_once("/then/") else {
+        return false;
+    };
+    !expected.starts_with("vars/") && value.get("regex").is_some()
 }
 
 /// Un chemin de fichier doit rester dans le répertoire du test.
@@ -340,12 +336,12 @@ mod tests {
     #[test]
     fn matchers() {
         let spec = parse(
-            "name: x\ntests:\n  - name: t\n    when: [a]\n    then:\n      stdout: { contains: b }\n      stderr: { regex: '^c' }\n",
+            "name: x\ntests:\n  - name: t\n    when: [a]\n    then:\n      stdout: { contains: b }\n      stderr: { template: c }\n",
         )
         .unwrap();
         let then = &spec.tests[0].then;
         assert!(matches!(then.stdout, Some(Some(Text::Contains { .. }))));
-        assert!(matches!(then.stderr, Some(Some(Text::Regex { .. }))));
+        assert!(matches!(then.stderr, Some(Some(Text::Template { .. }))));
     }
 
     #[test]
@@ -356,12 +352,20 @@ mod tests {
     }
 
     #[test]
-    fn invalid_regex_and_paths_are_rejected() {
+    fn regex_expectation_and_paths_are_rejected() {
         let errors = parse(
-            "name: x\ntests:\n  - name: t\n    when: [a]\n    given:\n      files:\n        ../x: a\n    then:\n      stdout: { regex: '(' }\n",
+            "name: x\ntests:\n  - name: t\n    when: [a]\n    given:\n      files:\n        ../x: a\n    then:\n      stdout: x\n",
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        let errors = parse(
+            "name: x\ntests:\n  - name: t\n    then:\n      stdout: { regex: a }\n      files:\n        vars/f: { regex: a }\n",
         )
         .unwrap_err();
         assert_eq!(errors.len(), 2, "{errors:?}");
+        for error in errors {
+            assert!(error.contains("regex n'est pas un attendu"), "{error}");
+        }
     }
 
     #[test]

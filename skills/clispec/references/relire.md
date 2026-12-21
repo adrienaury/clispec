@@ -16,7 +16,7 @@ ces erreurs passent en premier dans le rapport.
 ## 2. Ce qu'il faut chercher
 
 **Ambiguïtés** (un même texte de spec admet plusieurs implémentations) :
-- `contains` ou `regex` là où la sortie complète est prévisible ;
+- `contains`, ou un `template` au domaine trop large, là où la sortie complète est prévisible ;
 - canal absent de `then` alors qu'il compte : un succès sans `stderr: ""`, une
   erreur sans `stdout: ""` ;
 - fichier écrit par le CLI mais non vérifié, ou fichier qui ne devrait pas

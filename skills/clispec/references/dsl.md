@@ -23,9 +23,9 @@ Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
 | then | `stderr` | texte attendu, ou vide (à remplir) |
 | then | `files` | chemin relatif → texte attendu, ou vide (le fichier ne doit pas exister) |
 | valeur | `contains` | `{ contains: "…" }` : la sortie contient ce texte |
-| valeur | `regex` | `{ regex: '…' }` : la sortie correspond à l'expression |
 | valeur | `template` | `{ template: "…" }` : identique au modèle, aux variables `{{nom}}` près |
 | then | `vars` | nom → `{ regex: '…' }` : domaine de chaque variable des modèles |
+| variable | `regex` | domaine : expression qui correspond à la valeur entière (crate Rust `regex`, sans lookahead) |
 | variable | `varies` | `random`, `clock` ou une liste : la valeur dépend de ces frontières non contrôlées et peut changer d'une exécution à l'autre |
 | variable | `distinct` | `true` : valeur différente de toute autre variable `distinct` |
 
@@ -40,9 +40,12 @@ Aucun autre mot-clé n'est accepté : une faute de frappe (`expect:` au lieu de
   sortie vide. `stdout: "3\n"` et le bloc `|` contenant `3` sont équivalents.
 - **Non vérifié** : un canal absent de `then` n'est pas vérifié. Écris
   `stderr: ""` pour exiger une sortie d'erreur vide.
-- **`regex`** cherche une correspondance n'importe où (syntaxe de la crate Rust
-  `regex`, sans lookahead) : ancre avec `^`/`$`, et `(?m)` pour les ancres par
-  ligne, `(?s)` pour que `.` traverse les lignes.
+- **`contains`** : ce texte doit y être, le reste n'est pas spécifié. À réserver
+  aux textes qu'on ne veut pas figer (`--help`, message du système).
+- **Pas de `regex` comme attendu** : `stdout: { regex: … }` est invalide. Nomme
+  la partie variable avec un modèle, par exemple
+  `vars: { version: { regex: '[0-9.]+' } }` et
+  `stdout: { template: "outil {{version}}\n" }`.
 - **Un seul matcher par canal** : on ne peut pas combiner deux `contains`.
 - **Fichiers** : `then.files.<chemin>` vide (`null`) exige que le fichier
   n'existe pas. Un fichier non cité n'est pas vérifié.
@@ -137,9 +140,9 @@ then:
 - `varies` cite une frontière déclarée, ou plusieurs : `varies: [clock, random]`.
   Une frontière citée sans être déclarée, ou déclarée sans servir, rend la spec
   invalide. `varies: true` n'existe pas.
-- **`contains` et `regex`** : la sortie entière doit rester la même d'une
-  exécution à l'autre, sauf si le test déclare une frontière non contrôlée.
-  Préfère un `template`, qui dit quelle partie varie.
+- **`contains`** : la sortie entière doit rester la même d'une exécution à
+  l'autre, même si le test déclare une frontière. Si elle varie, écris un
+  `template`, qui dit quelle partie varie.
 - `run` et `validate` comptent ces dérogations ; `--strict` les refuse, sauf
   celles admises par `--allow <frontière>`.
 
