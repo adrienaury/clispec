@@ -7,6 +7,18 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/adrienaury/clispec/compare/v0.2.2...v0.3.0) - 2026-12-21
+
+### Added
+
+- *(dsl)* Ajouter les modèles et leurs variables (template, vars) ([#16](https://github.com/adrienaury/clispec/pull/16))
+- *(dsl)* [**breaking**] Déclarer les frontières non contrôlées ([#24](https://github.com/adrienaury/clispec/pull/24))
+- *(dsl)* [**breaking**] Supprimer regex comme attendu ([#26](https://github.com/adrienaury/clispec/pull/26))
+
+### Fixed
+
+- *(runner)* Transmettre SystemRoot au CLI sous Windows ([#23](https://github.com/adrienaury/clispec/pull/23))
+
 ## [0.2.2](https://github.com/adrienaury/clispec/compare/v0.2.1...v0.2.2) - 2026-12-20
 
 ### Added
