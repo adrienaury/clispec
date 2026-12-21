@@ -59,7 +59,9 @@ tests:
 4. Dans `then.files`, `null` signifie « ce fichier ne doit pas exister ».
 5. Chaque test s'exécute dans un répertoire temporaire vide. Rien n'est hérité
    de l'environnement de l'hôte : le CLI reçoit exactement les variables de
-   `env`, pas même `PATH`.
+   `env`, pas même `PATH`. Seule exception, le socle d'exécution de Windows :
+   `SystemRoot` y est transmis avec sa valeur de l'hôte, sauf si `env` le
+   déclare, car Winsock et le générateur aléatoire du système en ont besoin.
 6. `when` est la liste des arguments du CLI testé, un élément par argument :
    `[--seed, "1", -c, masking.yml]`. Le nom du CLI n'y figure pas : il est
    donné au lancement (`--cli`). Pas de shell, donc ni pipe, ni redirection, ni
