@@ -55,9 +55,9 @@ CLISPEC_BIN=target/release/clispec cargo test --test specs   # avec un autre bin
 ## Workflow de PR
 
 - `main` est protégée : on y arrive uniquement par PR, avec les checks verts.
-- La fusion se fait **en squash**, et le **titre de la PR** devient le message
-  du commit. C'est donc le titre qui doit respecter les conventions ci-dessous ;
-  le workflow `pr-title` le vérifie.
+- La fusion se fait **en squash** : le **titre de la PR** devient le titre du
+  commit, et sa **description** en devient le corps. C'est donc le titre qui doit
+  respecter les conventions ci-dessous ; le workflow `pr-title` le vérifie.
 
 ## Conventional Commits 1.0.0
 
@@ -91,10 +91,12 @@ Cas particuliers :
 
 - **Sécurité** : `fix(security): …` va dans la section Security.
 - **Rupture de compatibilité** : `!` après le type (`feat(dsl)!: …`), avec un
-  pied de page `BREAKING CHANGE: <description>`.
+  paragraphe `BREAKING CHANGE: <description>` dans la description de la PR, en
+  début de ligne et sans mise en forme. Il est repris dans le changelog, à la
+  suite du titre : il dit comment migrer.
 - **Annulation** : `revert: <titre du commit annulé>`. Si le commit annulé
   figurait au changelog, on retire son entrée à la main dans la PR de release.
-- **Suppression** : rupture dont le pied de page commence par
+- **Suppression** : rupture dont ce paragraphe commence par
   `BREAKING CHANGE: suppression …` (ou `removed …`) ; elle va dans Removed.
 
 Le changelog est généré à partir des commits, puis **relu et retouché à la
@@ -145,7 +147,8 @@ déclenchent aucun workflow, d'où une App dédiée (celle de kspectrum convient
 `ci` et `pr-title`, historique linéaire, pas de push direct ni de force-push.
 
 **Fusion** (Settings → General → Pull Requests) : squash uniquement, avec
-« Default commit message » réglé sur *Pull request title*.
+« Default commit message » réglé sur *Pull request title and description*. Avec
+*Pull request title* seul, le paragraphe `BREAKING CHANGE` est perdu.
 
 **Tags (ruleset sur `v*`)** : création, mise à jour et suppression restreintes,
 avec en liste de contournement l'App de release et le rôle administrateur.

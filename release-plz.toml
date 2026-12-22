@@ -27,12 +27,17 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 """
 
+# Le premier paragraphe de `BREAKING CHANGE:` suit le titre : c'est la consigne de
+# migration.
 body = """
 ## [{{ version }}]{%- if release_link -%}({{ release_link }}){% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
 - {% if commit.scope %}*({{ commit.scope }})* {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message | upper_first }}
+{%- if commit.breaking and commit.breaking_description and commit.breaking_description != commit.message -%}
+. {{ commit.breaking_description | split(pat="\n\n") | first | split(pat="\n") | join(sep=" ") | trim | upper_first }}
+{%- endif %}
 {%- endfor %}
 {% endfor %}
 """
@@ -43,6 +48,8 @@ sort_commits = "oldest"
 # Définir des préprocesseurs remplace ceux de release-plz : le lien vers la PR
 # est donc redéclaré.
 commit_preprocessors = [
+    # Une description de PR écrite dans le navigateur a des fins de ligne CRLF.
+    { pattern = "\\r", replace = "" },
     { pattern = "\\(#([0-9]+)\\)", replace = "([#${1}](https://github.com/adrienaury/clispec/pull/${1}))" },
 ]
 

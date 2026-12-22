@@ -1,15 +1,19 @@
 <!--
-Le titre de la PR devient le message du commit (fusion en squash).
-Il suit les Conventional Commits : `type(portée): sujet en minuscule`.
+Le titre et la description de la PR deviennent le message du commit (fusion en squash).
+Le titre suit les Conventional Commits : `type(portée): sujet en minuscule`.
 Exemple : `feat(dsl): ajouter le mot-clé description`.
 -->
 
 ## Objet
 
-<!-- Ce que change la PR, et pourquoi. Lien vers l'issue si utile. -->
+<!--
+Ce que change la PR, et pourquoi. Lien vers l'issue si utile.
+En cas de rupture, termine par un paragraphe `BREAKING CHANGE: …` (sans les
+accents graves) qui dit comment migrer : il est repris dans le changelog.
+-->
 
 ## Vérifications
 
 - [ ] Le titre respecte les Conventional Commits (types et portées de CONTRIBUTING.md).
-- [ ] Un changement visible du DSL, du runner ou de l'action est signalé (`feat`, `fix`, `!` en cas de rupture).
+- [ ] Un changement visible du DSL, du runner ou de l'action est signalé (`feat`, `fix`, `!` et paragraphe `BREAKING CHANGE` en cas de rupture).
 - [ ] Les specs d'exemple restent valides au regard du JSON Schema.
