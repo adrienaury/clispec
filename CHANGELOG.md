@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/adrienaury/clispec/compare/v0.4.3...v0.5.0) - 2026-12-22
+
+### Added
+
+- *(runner)* [**breaking**] Require a varies: random value to change ([#44](https://github.com/adrienaury/clispec/pull/44)). A variable declared `varies: random` must take at least two different values over the runs of the test (20 at most). If the value is in fact fixed, write it in the template or remove `varies`.
+- *(runner)* [**breaking**] Detect a result that depends on the time zone of the host ([#47](https://github.com/adrienaury/clispec/pull/47)). A test whose result depends on the time zone of the host now fails. Make the output independent of the time zone, or declare `TZ` in `given.env`.
+
 ## [0.4.3](https://github.com/adrienaury/clispec/compare/v0.4.2...v0.4.3) - 2026-12-22
 
 ### Added
