@@ -136,7 +136,7 @@ par défaut) ou si le test échoue déjà sur ses autres attendus.
 `--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut,
 2 au moins pour un test à variables stables).
 Un test échoue si une seule exécution échoue, et le rapport l'indique
-(« instable : échoue 4 fois sur 20 exécutions »). Un test instable révèle une
+(`unstable: failed 4 of 20 runs`). Un test instable révèle une
 spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
 
 Un échec montre aussi les 10 dernières lignes des sorties que le test ne vérifie

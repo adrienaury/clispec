@@ -42,7 +42,7 @@ pub fn unchecked_outputs(test: &Test, outcome: &Outcome) -> Vec<String> {
     let mut lines = Vec::new();
     for (channel, checked, bytes) in channels(test, outcome) {
         if !checked && !bytes.is_empty() {
-            lines.push(format!("{channel} (non vérifié) :"));
+            lines.push(format!("{channel} (unchecked):"));
             lines.extend(excerpt(bytes, &EXCERPT));
         }
     }
@@ -51,60 +51,56 @@ pub fn unchecked_outputs(test: &Test, outcome: &Outcome) -> Vec<String> {
 
 /// Tout ce que clispec sait d'une exécution, pour `--trace`.
 pub fn trace(test: &Test, cli: &std::path::Path, outcome: &Outcome) -> Vec<String> {
-    let mut lines = vec!["trace :".to_owned()];
+    let mut lines = vec!["trace:".to_owned()];
     let mut push = |line: String| lines.push(format!("  {line}"));
 
-    push(format!("cli : {}", cli.display()));
+    push(format!("cli: {}", cli.display()));
     if test.given.env.is_empty() {
-        push("env : vide".into());
+        push("env: empty".into());
     } else {
-        push("env :".into());
+        push("env:".into());
         for (name, value) in &test.given.env {
             let line = format!("{name}={}", crate::exec::env_value(value));
             push(format!("  {}", clip(&line, TRACE.width)));
         }
     }
     match (outcome.timeout, outcome.code) {
-        (Some(_), _) => push("exit : aucun (délai dépassé)".into()),
-        (None, Some(code)) => push(format!("exit : {code}")),
-        (None, None) => push("exit : aucun (processus tué par un signal)".into()),
+        (Some(_), _) => push("exit: none (timed out)".into()),
+        (None, Some(code)) => push(format!("exit: {code}")),
+        (None, None) => push("exit: none (killed by a signal)".into()),
     }
     for (channel, checked, bytes) in channels(test, outcome) {
-        let state = if checked {
-            "vérifié"
-        } else {
-            "non vérifié"
-        };
+        let state = if checked { "checked" } else { "unchecked" };
         if bytes.is_empty() {
-            push(format!("{channel} ({state}) : vide"));
+            push(format!("{channel} ({state}): empty"));
         } else {
-            push(format!("{channel} ({state}) :"));
+            push(format!("{channel} ({state}):"));
             for line in excerpt(bytes, &TRACE) {
                 push(line);
             }
         }
     }
     if outcome.listing.is_empty() {
-        push("fichiers après l'exécution : aucun".into());
+        push("files after the run: none".into());
     } else {
-        push("fichiers après l'exécution :".into());
+        push("files after the run:".into());
         for Entry { name, size } in outcome.listing.iter().take(TRACE_FILES) {
             let size = match size {
                 Some(size) => bytes_count(*size),
-                None => "lien, non suivi".into(),
+                None => "link, not followed".into(),
             };
             let checked = test.then.files.contains_key(name);
             let origin = if checked {
-                "vérifié"
+                "checked"
             } else if test.given.files.contains_key(name) {
-                "donné, non vérifié"
+                "given, unchecked"
             } else {
-                "écrit par le CLI, non vérifié"
+                "written by the CLI, unchecked"
             };
             push(format!("  {} ({size}, {origin})", clip(name, TRACE.width)));
         }
         if let Some(hidden) = hidden(outcome.listing.len(), TRACE_FILES) {
-            push(format!("  … {hidden} fichier(s) masqué(s)"));
+            push(format!("  … {} hidden", count(hidden, "file")));
         }
     }
     lines
@@ -123,7 +119,7 @@ fn channels<'a>(test: &Test, outcome: &'a Outcome) -> [(&'static str, bool, &'a 
 fn excerpt(bytes: &[u8], bounds: &Bounds) -> Vec<String> {
     if bytes.contains(&0) {
         return vec![format!(
-            "  contenu binaire non affiché ({})",
+            "  binary content not shown ({})",
             bytes_count(bytes.len() as u64)
         )];
     }
@@ -137,7 +133,7 @@ fn excerpt(bytes: &[u8], bounds: &Bounds) -> Vec<String> {
         return lines.iter().map(show).collect();
     };
     let mut out: Vec<String> = lines[..bounds.head].iter().map(show).collect();
-    out.push(format!("  … {hidden} ligne(s) masquée(s)"));
+    out.push(format!("  … {} hidden", count(hidden, "line")));
     out.extend(lines[lines.len() - bounds.tail..].iter().map(show));
     out
 }
@@ -150,7 +146,7 @@ pub fn clip_diff(diff: &str) -> String {
         .map(|line| shorten(line, DIFF_WIDTH))
         .collect();
     if let Some(hidden) = hidden(diff.lines().count(), DIFF_LINES) {
-        out.push(format!("… {hidden} ligne(s) de diff masquée(s)"));
+        out.push(format!("… {} hidden", count(hidden, "diff line")));
     }
     out.join("\n")
 }
@@ -179,9 +175,9 @@ fn shorten(text: &str, width: usize) -> String {
     match text.char_indices().nth(width) {
         None => text.to_owned(),
         Some((end, _)) => format!(
-            "{}… ({} caractère(s) masqué(s))",
+            "{}… ({} hidden)",
             &text[..end],
-            text[end..].chars().count()
+            count(text[end..].chars().count(), "character")
         ),
     }
 }
@@ -190,8 +186,14 @@ fn hidden(total: usize, shown: usize) -> Option<usize> {
     total.checked_sub(shown).filter(|hidden| *hidden > 0)
 }
 
-fn bytes_count(count: u64) -> String {
-    format!("{count} octet(s)")
+/// Un nombre et son nom, au pluriel s'il le faut.
+pub fn count<N: std::fmt::Display + PartialEq + From<u8>>(n: N, noun: &str) -> String {
+    let plural = if n == N::from(1) { "" } else { "s" };
+    format!("{n} {noun}{plural}")
+}
+
+fn bytes_count(n: u64) -> String {
+    count(n, "byte")
 }
 
 #[cfg(test)]
@@ -203,7 +205,7 @@ mod tests {
         let text: String = (1..=12).map(|i| format!("l{i}\n")).collect();
         let lines = excerpt(text.as_bytes(), &EXCERPT);
         assert_eq!(lines.len(), 11, "{lines:?}");
-        assert_eq!(lines[0], "  … 2 ligne(s) masquée(s)");
+        assert_eq!(lines[0], "  … 2 lines hidden");
         assert_eq!(lines[1], "  | l3");
         assert_eq!(lines[10], "  | l12");
     }
@@ -214,7 +216,7 @@ mod tests {
         let lines = excerpt(text.as_bytes(), &TRACE);
         assert_eq!(lines.len(), 201);
         assert_eq!(lines[0], "  | l1");
-        assert_eq!(lines[100], "  … 800 ligne(s) masquée(s)");
+        assert_eq!(lines[100], "  … 800 lines hidden");
         assert_eq!(lines[200], "  | l1000");
     }
 
@@ -223,14 +225,11 @@ mod tests {
         let lines = excerpt("é".repeat(250).as_bytes(), &EXCERPT);
         assert_eq!(
             lines,
-            [format!(
-                "  | {}… (50 caractère(s) masqué(s))",
-                "é".repeat(200)
-            )]
+            [format!("  | {}… (50 characters hidden)", "é".repeat(200))]
         );
         assert_eq!(
             excerpt(b"a\0b", &EXCERPT),
-            ["  contenu binaire non affiché (3 octet(s))"]
+            ["  binary content not shown (3 bytes)"]
         );
         assert_eq!(excerpt(b"\x1b[31ma\r\n", &EXCERPT), ["  | \u{fffd}[31ma"]);
     }
@@ -240,7 +239,7 @@ mod tests {
         let diff: String = (0..150).map(|i| format!("+{i}\n")).collect();
         let clipped = clip_diff(&diff);
         assert_eq!(clipped.lines().count(), 101);
-        assert!(clipped.ends_with("+99\n… 50 ligne(s) de diff masquée(s)"));
+        assert!(clipped.ends_with("+99\n… 50 diff lines hidden"));
         assert_eq!(clip_diff("-a\n+b"), "-a\n+b");
     }
 }

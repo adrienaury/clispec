@@ -1,5 +1,5 @@
 name: clispec
-description: Vérifie qu'un CLI respecte ses specs clispec (*.clispec.yaml)
+description: Check that a CLI follows its clispec specs (*.clispec.yaml)
 author: Adrien Aury
 branding:
   icon: check-square
@@ -7,55 +7,55 @@ branding:
 
 inputs:
   cli:
-    description: CLI testé, un chemin (target/release/outil) ou un nom cherché dans le PATH.
+    description: CLI under test, a path (target/release/tool) or a name looked up in PATH.
     required: true
   specs:
-    description: Fichiers ou dossiers de specs, séparés par des espaces.
+    description: Spec files or directories, separated by spaces.
     required: false
     default: spec
   junit:
-    description: Fichier où écrire le rapport JUnit XML (vide pour ne pas en écrire).
+    description: File to write the JUnit XML report to (empty for no report).
     required: false
     default: ""
   summary:
     description: >-
-      Ajoute le résumé des tests à la page du job (« true » ou « false » ;
-      clispec 0.2.2 et plus).
+      Add the test summary to the job page ("true" or "false";
+      clispec 0.2.2 and later).
     required: false
     default: "true"
   runs:
-    description: Nombre d'exécutions par test, pour détecter les tests instables (clispec 0.2.1 et plus).
+    description: Number of runs per test, to detect unstable tests (clispec 0.2.1 and later).
     required: false
     default: ""
   timeout:
-    description: Délai maximal d'une exécution, en secondes.
+    description: Time limit for one run, in seconds.
     required: false
     default: ""
   version:
     description: >-
-      Version de clispec à télécharger (vX.Y.Z). Par défaut, celle de l'action
-      si elle est référencée par un tag de version (adrienaury/clispec@v0.2.1),
-      sinon la dernière release.
+      Version of clispec to download (vX.Y.Z). Defaults to the version of the
+      action if it is referenced by a version tag (adrienaury/clispec@v0.2.1),
+      otherwise to the latest release.
     required: false
     default: ""
   binary:
-    description: Binaire clispec déjà présent à utiliser au lieu d'en télécharger un.
+    description: Existing clispec binary to use instead of downloading one.
     required: false
     default: ""
 
 outputs:
   version:
-    description: Version de clispec utilisée (vide si l'entrée binary est fournie).
+    description: Version of clispec used (empty if the binary input is set).
     value: ${{ steps.install.outputs.version }}
   junit:
-    description: Chemin du rapport JUnit, si l'entrée junit est fournie.
+    description: Path of the JUnit report, if the junit input is set.
     value: ${{ inputs.junit }}
 
 runs:
   using: composite
   steps:
     - id: install
-      name: Installer clispec
+      name: Install clispec
       shell: bash
       env:
         INPUT_BINARY: ${{ inputs.binary }}
@@ -79,7 +79,7 @@ runs:
             | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
         fi
         if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          echo "::error::version de clispec invalide : « $version » (attendu : vX.Y.Z)"
+          echo "::error::invalid clispec version: '$version' (expected: vX.Y.Z)"
           exit 1
         fi
 
@@ -87,7 +87,7 @@ runs:
           Linux-X64)   target=x86_64-unknown-linux-musl; ext=tar.gz; exe="" ;;
           Linux-ARM64) target=aarch64-unknown-linux-musl; ext=tar.gz; exe="" ;;
           Windows-X64) target=x86_64-pc-windows-msvc; ext=zip; exe=".exe" ;;
-          *) echo "::error::clispec n'est pas publié pour $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+          *) echo "::error::clispec is not published for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
         esac
 
         name="clispec-$version-$target"
@@ -108,7 +108,7 @@ runs:
         echo "bin=$dir/$name/clispec$exe" >> "$GITHUB_OUTPUT"
         "$dir/$name/clispec$exe" --version
 
-    - name: Vérifier les specs
+    - name: Check the specs
       shell: bash
       env:
         CLISPEC: ${{ steps.install.outputs.bin }}

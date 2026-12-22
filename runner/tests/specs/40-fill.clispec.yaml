@@ -21,10 +21,10 @@ tests:
       exit: 0
       stdout: |
         a.clispec.yaml — a
-          ✓ sorties : stdout rempli
-          ✓ sorties : stderr rempli
+          ✓ sorties: stdout filled
+          ✓ sorties: stderr filled
 
-        2 attendu(s) rempli(s), 0 refusé(s)
+        2 filled, 0 refused
       files:
         a.clispec.yaml: |
           # commentaire conservé
@@ -56,10 +56,10 @@ tests:
       stdout: |
         a.clispec.yaml — a
           ✗ t
-              le test échoue déjà, rien n'est rempli :
-              exit : attendu 0, obtenu 2
+              the test already fails, nothing was filled:
+              exit: expected 0, got 2
 
-        0 attendu(s) rempli(s), 1 refusé(s)
+        0 filled, 1 refused
       files:
         a.clispec.yaml: *failing
 
@@ -79,9 +79,9 @@ tests:
       stdout: |
         a.clispec.yaml — a
           ✗ t
-              stdout : sortie différente d'une exécution à l'autre, rien n'est rempli
+              stdout: output differs from one run to the next, nothing was filled
 
-        0 attendu(s) rempli(s), 1 refusé(s)
+        0 filled, 1 refused
       files:
         a.clispec.yaml: *unstable
 
@@ -96,7 +96,7 @@ tests:
     then:
       exit: 0
       stdout: |
-        Aucun attendu à remplir.
+        Nothing to fill.
 
   - name: au moins une exécution par test
     given:

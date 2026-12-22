@@ -25,14 +25,14 @@ tests:
     then:
       exit: 1
       stdout: |
-        Prochain test à faire passer :
+        Next test to make pass:
 
         00-a.clispec.yaml — a
           ✗ premier échec
               $ cli-factice --exit 1
-              exit : attendu 0, obtenu 1
+              exit: expected 0, got 1
 
-        1 test(s) passent avant celui-ci, sur 3.
+        Passing before this one: 1 of 3.
 
   - name: tout passe
     given:
@@ -45,4 +45,4 @@ tests:
     then:
       exit: 0
       stdout: |
-        Tous les tests passent (1).
+        All tests pass (1).

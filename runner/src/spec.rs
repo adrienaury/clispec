@@ -11,14 +11,14 @@ use serde_json::Value;
 const SCHEMA: &str = include_str!("../../schema/clispec.schema.json");
 
 /// Message pour un `regex` en position d'attendu.
-const REGEX_REMOVED: &str = "regex n'est pas un attendu : nomme la partie variable dans then.vars \
-    et écris la sortie avec template, par exemple \
-    vars: { version: { regex: '[0-9.]+' } } et stdout: { template: \"outil {{version}}\\n\" }";
+const REGEX_REMOVED: &str = "regex is not an expectation: name the variable part in then.vars \
+    and write the output with template, for example \
+    vars: { version: { regex: '[0-9.]+' } } and stdout: { template: \"tool {{version}}\\n\" }";
 
 /// Message pour un `contains` en position d'attendu.
-const CONTAINS_REMOVED: &str = "contains n'est pas un attendu : si cette sortie fait partie du \
-    contrat, écris-la en entier (texte exact, ou template dont chaque partie libre est une \
-    variable) ; sinon, retire-la de then";
+const CONTAINS_REMOVED: &str = "contains is not an expectation: if this output is part of the \
+    contract, write it in full (exact text, or a template where each free part is a \
+    variable); otherwise, remove it from then";
 
 /// Un fichier de spec chargé et validé.
 #[derive(Debug, Deserialize)]
@@ -61,9 +61,9 @@ pub struct Given {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Boundary {
-    /// Aléa sans graine.
+    /// Unseeded randomness.
     Random,
-    /// Horloge.
+    /// Clock.
     Clock,
 }
 
@@ -168,7 +168,7 @@ fn one_or_many<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Boundar
 
 /// Charge un fichier et renvoie la spec, ou la liste de ses erreurs.
 pub fn load(path: &Path) -> Result<Spec, Vec<String>> {
-    let text = std::fs::read_to_string(path).map_err(|e| vec![format!("lecture : {e}")])?;
+    let text = std::fs::read_to_string(path).map_err(|e| vec![format!("cannot read: {e}")])?;
     parse(&text)
 }
 
@@ -180,17 +180,17 @@ pub fn parse(text: &str) -> Result<Spec, Vec<String>> {
     options.strict_booleans = true;
     options.duplicate_keys = serde_saphyr::DuplicateKeyPolicy::Error;
     let value: Value = serde_saphyr::from_str_with_options(text, options)
-        .map_err(|e| vec![format!("YAML invalide : {e}")])?;
+        .map_err(|e| vec![format!("invalid YAML: {e}")])?;
 
     let errors: Vec<String> = validator()
         .iter_errors(&value)
         .map(|e| {
             let at = e.instance_path().to_string();
             if let Some(message) = removed_expectation(&at, e.instance()) {
-                return format!("{at} : {message}");
+                return format!("{at}: {message}");
             }
             let at = if at.is_empty() { "/".to_owned() } else { at };
-            format!("{at} : {e}")
+            format!("{at}: {e}")
         })
         .collect();
     if !errors.is_empty() {
@@ -221,12 +221,12 @@ fn check(spec: &Spec) -> Vec<String> {
         let at = format!("/tests/{i}");
         for name in test.given.files.keys() {
             if let Err(e) = relative_path(name) {
-                errors.push(format!("{at}/given/files/{name} : {e}"));
+                errors.push(format!("{at}/given/files/{name}: {e}"));
             }
         }
         for name in test.then.files.keys() {
             if let Err(e) = relative_path(name) {
-                errors.push(format!("{at}/then/files/{name} : {e}"));
+                errors.push(format!("{at}/then/files/{name}: {e}"));
             }
         }
         let mut used = std::collections::BTreeSet::new();
@@ -236,7 +236,7 @@ fn check(spec: &Spec) -> Vec<String> {
                     // Une variable non déclarée n'est signalée qu'à sa première occurrence.
                     if used.insert(name) && !test.then.vars.contains_key(name) {
                         errors.push(format!(
-                            "{at}/{place}/template : variable {{{{{name}}}}} non déclarée dans then.vars"
+                            "{at}/{place}/template: variable {{{{{name}}}}} is not declared in then.vars"
                         ));
                     }
                 }
@@ -245,18 +245,18 @@ fn check(spec: &Spec) -> Vec<String> {
         for (name, var) in &test.then.vars {
             if !used.contains(name.as_str()) {
                 errors.push(format!(
-                    "{at}/then/vars/{name} : variable utilisée dans aucun template"
+                    "{at}/then/vars/{name}: variable not used in any template"
                 ));
             }
             if let Err(e) = crate::template::domain(&var.regex) {
                 errors.push(format!(
-                    "{at}/then/vars/{name}/regex : expression invalide : {e}"
+                    "{at}/then/vars/{name}/regex: invalid expression: {e}"
                 ));
             }
             for boundary in &var.varies {
                 if !test.given.uncontrolled.contains_key(boundary) {
                     errors.push(format!(
-                        "{at}/then/vars/{name}/varies : frontière « {boundary} » non déclarée dans given.uncontrolled"
+                        "{at}/then/vars/{name}/varies: boundary `{boundary}` is not declared in given.uncontrolled"
                     ));
                 }
             }
@@ -265,7 +265,7 @@ fn check(spec: &Spec) -> Vec<String> {
             let cited = |var: &Var| var.varies.contains(boundary);
             if !test.then.vars.values().any(cited) {
                 errors.push(format!(
-                    "{at}/given/uncontrolled/{boundary} : frontière citée par aucune variable (varies)"
+                    "{at}/given/uncontrolled/{boundary}: boundary not referenced by any variable (varies)"
                 ));
             }
         }
@@ -291,19 +291,17 @@ fn removed_expectation(at: &str, value: &Value) -> Option<&'static str> {
 /// Un chemin de fichier doit rester dans le répertoire du test.
 pub fn relative_path(name: &str) -> Result<PathBuf, String> {
     if name.is_empty() {
-        return Err("chemin vide".into());
+        return Err("empty path".into());
     }
     if name.ends_with('/') || name.ends_with('\\') {
-        return Err("un chemin de fichier ne se termine pas par /".into());
+        return Err("a file path cannot end with /".into());
     }
     let path = PathBuf::from(name);
     for component in path.components() {
         match component {
             Component::Normal(_) | Component::CurDir => {}
             _ => {
-                return Err(
-                    "le chemin doit être relatif et rester dans le répertoire du test".into(),
-                );
+                return Err("the path must be relative and stay inside the test directory".into());
             }
         }
     }
@@ -365,7 +363,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(errors.len(), 2, "{errors:?}");
         for error in errors {
-            assert!(error.contains("regex n'est pas un attendu"), "{error}");
+            assert!(error.contains("regex is not an expectation"), "{error}");
         }
         let errors = parse(
             "name: x\ntests:\n  - name: t\n    then:\n      stderr: { contains: a }\n      files:\n        f: { contains: a }\n",
@@ -373,7 +371,7 @@ mod tests {
         .unwrap_err();
         assert_eq!(errors.len(), 2, "{errors:?}");
         for error in errors {
-            assert!(error.contains("contains n'est pas un attendu"), "{error}");
+            assert!(error.contains("contains is not an expectation"), "{error}");
         }
     }
 
@@ -391,7 +389,7 @@ mod tests {
         assert_eq!(spec.name, "y");
         assert_eq!(spec.tests[0].name, "on");
         let errors = parse("name: x\nname: z\ntests: []\n").unwrap_err();
-        assert!(errors[0].starts_with("YAML invalide"), "{errors:?}");
+        assert!(errors[0].starts_with("invalid YAML"), "{errors:?}");
     }
 
     #[test]
@@ -434,10 +432,10 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(errors.len(), 3, "{errors:?}");
-        assert!(errors[0].contains("{{c}} non déclarée"), "{errors:?}");
+        assert!(errors[0].contains("{{c}} is not declared"), "{errors:?}");
         assert!(errors[1].contains("vars/a/regex"), "{errors:?}");
         assert!(
-            errors[2].contains("vars/b : variable utilisée dans aucun template"),
+            errors[2].contains("vars/b: variable not used in any template"),
             "{errors:?}"
         );
     }

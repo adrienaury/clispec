@@ -18,6 +18,7 @@ use std::time::Duration;
 use clap::{Args, Parser, Subcommand};
 
 use crate::check::Verdict;
+use crate::context::count;
 use crate::spec::{Boundary, Spec};
 
 /// Extension des fichiers de spec.
@@ -32,7 +33,10 @@ const FAILED: u8 = 1;
 const ERROR: u8 = 2;
 
 #[derive(Parser)]
-#[command(version, about = "Exécute des spécifications comportementales de CLI")]
+#[command(
+    version,
+    about = "Runs behavioral specifications of command-line tools"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -40,19 +44,19 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Vérifie que les fichiers de spec respectent le format.
+    /// Check that spec files are well-formed.
     Validate {
-        /// Fichiers *.clispec.yaml ou dossiers à parcourir.
+        /// *.clispec.yaml files, or directories to search.
         #[arg(default_value = ".")]
         paths: Vec<PathBuf>,
         #[command(flatten)]
         strict: StrictArgs,
     },
-    /// Exécute tous les tests, dans l'ordre des chemins.
+    /// Run all tests, in path order.
     Run(RunCommand),
-    /// Affiche uniquement le premier test en échec : la prochaine chose à implémenter.
+    /// Show only the first failing test: the next thing to implement.
     Next(NextCommand),
-    /// Écrit dans les specs les sorties des attendus `stdout:` ou `stderr:` laissés vides.
+    /// Write actual output into the specs where `stdout:` or `stderr:` is left empty.
     Fill(RunArgs),
 }
 
@@ -64,12 +68,12 @@ struct RunCommand {
     strict: StrictArgs,
     #[command(flatten)]
     trace: TraceArgs,
-    /// Écrit aussi un rapport JUnit XML dans ce fichier (pour la CI).
-    #[arg(long, value_name = "FICHIER")]
+    /// Also write a JUnit XML report to this file (for CI).
+    #[arg(long, value_name = "FILE")]
     junit: Option<PathBuf>,
-    /// Ajoute un résumé Markdown à la fin de ce fichier
-    /// (par exemple `$GITHUB_STEP_SUMMARY` sur GitHub Actions).
-    #[arg(long, value_name = "FICHIER")]
+    /// Append a Markdown summary to this file
+    /// (for example `$GITHUB_STEP_SUMMARY` on GitHub Actions).
+    #[arg(long, value_name = "FILE")]
     summary: Option<PathBuf>,
 }
 
@@ -83,20 +87,20 @@ struct NextCommand {
 
 #[derive(Args, Default, Clone, Copy)]
 struct TraceArgs {
-    /// Détaille chaque échec : environnement, sorties et liste des fichiers.
-    /// Une sortie très longue est tronquée.
+    /// Show each failure in detail: environment, outputs and list of files.
+    /// Very long outputs are truncated.
     #[arg(long)]
     trace: bool,
 }
 
 #[derive(Args, Default)]
 struct StrictArgs {
-    /// Refuse les frontières non contrôlées (`given.uncontrolled`) :
-    /// une spec qui en déclare est invalide.
+    /// Refuse uncontrolled boundaries (`given.uncontrolled`):
+    /// a spec that declares any is invalid.
     #[arg(long)]
     strict: bool,
-    /// Avec --strict, frontière admise malgré tout (option répétable).
-    #[arg(long, value_name = "FRONTIÈRE", requires = "strict")]
+    /// With --strict, a boundary to accept anyway (repeatable).
+    #[arg(long, value_name = "BOUNDARY", requires = "strict")]
     allow: Vec<Boundary>,
 }
 
@@ -111,7 +115,7 @@ impl StrictArgs {
             for (boundary, reason) in &test.given.uncontrolled {
                 if !self.allow.contains(boundary) {
                     errors.push(format!(
-                        "/tests/{i}/given/uncontrolled/{boundary} : dérogation refusée par --strict (raison : {})",
+                        "/tests/{i}/given/uncontrolled/{boundary}: refused by --strict (reason: {})",
                         reason.trim()
                     ));
                 }
@@ -123,18 +127,18 @@ impl StrictArgs {
 
 #[derive(Args)]
 struct RunArgs {
-    /// Fichiers *.clispec.yaml ou dossiers à parcourir.
+    /// *.clispec.yaml files, or directories to search.
     #[arg(default_value = ".")]
     paths: Vec<PathBuf>,
-    /// CLI testé : un chemin (`target/debug/pimo`) ou un nom cherché dans le PATH (`pimo`).
+    /// CLI under test: a path (`target/debug/pimo`) or a name looked up in PATH (`pimo`).
     #[arg(long, value_name = "CLI")]
     cli: PathBuf,
-    /// Délai maximal d'une exécution, en secondes.
-    #[arg(long, default_value_t = DEFAULT_TIMEOUT, value_name = "SECONDES")]
+    /// Time limit for one run, in seconds.
+    #[arg(long, default_value_t = DEFAULT_TIMEOUT, value_name = "SECONDS")]
     timeout: u64,
-    /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
-    /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
-    /// Un test dont une variable est stable (sans `varies`) s'exécute au moins 2 fois.
+    /// Number of runs per test (default: 1 for run and next, 2 for fill).
+    /// A test fails if any run fails, which reveals unstable tests.
+    /// A test with a stable variable (without `varies`) runs at least twice.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     runs: Option<u32>,
 }
@@ -171,10 +175,10 @@ fn validate(paths: &[PathBuf], strict: &StrictArgs, style: &Style) -> u8 {
     };
     let (specs, invalid) = load_all(&files, strict, style);
     if invalid > 0 {
-        eprintln!("{invalid} fichier(s) invalide(s) sur {}", files.len());
+        eprintln!("{invalid} of {} invalid", count(files.len(), "file"));
         FAILED
     } else {
-        println!("{} fichier(s) valide(s)", files.len());
+        println!("{}", count(files.len(), "valid file"));
         if let Some(line) = derogations(&specs) {
             println!("{line}");
         }
@@ -191,12 +195,12 @@ fn prepare(
     let files = discover(&args.paths).map_err(|e| error(&e))?;
     let (specs, invalid) = load_all(&files, strict, style);
     if invalid > 0 {
-        eprintln!("{invalid} fichier(s) invalide(s) : aucun test exécuté");
+        eprintln!("{}: no test was run", count(invalid, "invalid file"));
         return Err(ERROR);
     }
 
-    let cli = resolve_cli(&args.cli)
-        .map_err(|e| error(&format!("--cli {} : {e}", args.cli.display())))?;
+    let cli =
+        resolve_cli(&args.cli).map_err(|e| error(&format!("--cli {}: {e}", args.cli.display())))?;
     let options = exec::Options {
         cli,
         timeout: Duration::from_secs(args.timeout),
@@ -265,7 +269,7 @@ fn run(
                             "  {} {} {}",
                             style.yellow("…"),
                             test.name,
-                            style.dim(&format!("({} à remplir)", channels.join(", ")))
+                            style.dim(&format!("({} to fill)", channels.join(", ")))
                         );
                     }
                 }
@@ -273,7 +277,7 @@ fn run(
                     counts.failed += 1;
                     first_failure.get_or_insert(path);
                     if stop_at_first {
-                        println!("Prochain test à faire passer :\n");
+                        println!("Next test to make pass:\n");
                         println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
                     }
                     println!("  {} {}", style.red("✗"), test.name);
@@ -294,7 +298,7 @@ fn run(
                     }
                     if stop_at_first {
                         println!(
-                            "\n{} test(s) passent avant celui-ci, sur {total}.",
+                            "\nPassing before this one: {} of {total}.",
                             counts.passed + counts.pending
                         );
                         if !trace {
@@ -315,21 +319,21 @@ fn run(
     if let Some(path) = reports.junit
         && let Err(e) = junit::write(path, &suites)
     {
-        return error(&format!("--junit {} : {e}", path.display()));
+        return error(&format!("--junit {}: {e}", path.display()));
     }
     if let Some(path) = reports.summary
         && let Err(e) = summary::append(path, &suites, derogations(&specs).as_deref())
     {
-        return error(&format!("--summary {} : {e}", path.display()));
+        return error(&format!("--summary {}: {e}", path.display()));
     }
 
     if stop_at_first {
-        println!("Tous les tests passent ({total}).");
+        println!("All tests pass ({total}).");
         return OK;
     }
     println!();
     println!(
-        "{} réussi(s), {} échoué(s), {} à remplir, sur {total}",
+        "{} passed, {} failed, {} to fill, {total} total",
         counts.passed, counts.failed, counts.pending
     );
     if let Some(line) = derogations(&specs) {
@@ -363,7 +367,7 @@ fn suggest_trace(args: &RunArgs, path: &Path) {
     words.push("--trace".into());
     let command =
         shlex::try_join(words.iter().map(String::as_str)).unwrap_or_else(|_| words.join(" "));
-    eprintln!("Pour détailler le premier échec : {command}");
+    eprintln!("To see the first failure in detail: {command}");
 }
 
 /// Bilan des dérogations : une par test et par frontière non contrôlée ; `None` sans dérogation.
@@ -380,8 +384,11 @@ fn derogations(specs: &[(PathBuf, Spec)]) -> Option<String> {
         return None;
     }
     let total: usize = counts.values().sum();
-    let details: Vec<String> = counts.iter().map(|(b, n)| format!("{b} : {n}")).collect();
-    Some(format!("Dérogations : {total} ({})", details.join(", ")))
+    let details: Vec<String> = counts.iter().map(|(b, n)| format!("{b}: {n}")).collect();
+    Some(format!(
+        "Uncontrolled boundaries: {total} ({})",
+        details.join(", ")
+    ))
 }
 
 fn fill(args: &RunArgs, style: &Style) -> u8 {
@@ -416,11 +423,11 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
         println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
         let text = match std::fs::read_to_string(path) {
             Ok(text) => text,
-            Err(e) => return error(&format!("{} : {e}", path.display())),
+            Err(e) => return error(&format!("{}: {e}", path.display())),
         };
         let lines = match fill::pending_lines(&text) {
             Ok(lines) => lines,
-            Err(e) => return error(&format!("{} : {e}", path.display())),
+            Err(e) => return error(&format!("{}: {e}", path.display())),
         };
 
         let mut edits = Vec::new();
@@ -437,13 +444,13 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
                         let Some(line) = line else {
                             refused += 1;
                             println!(
-                                "  {} {} : {channel} introuvable dans le fichier",
+                                "  {} {}: {channel} not found in the file",
                                 style.red("✗"),
                                 test.name
                             );
                             continue;
                         };
-                        names.push(format!("{} : {channel}", test.name));
+                        names.push(format!("{}: {channel}", test.name));
                         edits.push(fill::Edit {
                             test: i,
                             channel,
@@ -465,28 +472,28 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
             continue;
         }
 
-        match fill::apply(&text, &edits)
-            .and_then(|result| std::fs::write(path, result).map_err(|e| format!("écriture : {e}")))
-        {
+        match fill::apply(&text, &edits).and_then(|result| {
+            std::fs::write(path, result).map_err(|e| format!("cannot write: {e}"))
+        }) {
             Ok(()) => {
                 filled += edits.len();
                 for name in names {
-                    println!("  {} {name} rempli", style.green("✓"));
+                    println!("  {} {name} filled", style.green("✓"));
                 }
             }
             Err(e) => {
                 refused += edits.len();
-                println!("  {} fichier non modifié : {e}", style.red("✗"));
+                println!("  {} file not modified: {e}", style.red("✗"));
             }
         }
     }
 
     if filled == 0 && refused == 0 {
-        println!("Aucun attendu à remplir.");
+        println!("Nothing to fill.");
         return OK;
     }
     println!();
-    println!("{filled} attendu(s) rempli(s), {refused} refusé(s)");
+    println!("{filled} filled, {refused} refused");
     if refused > 0 { FAILED } else { OK }
 }
 
@@ -558,12 +565,9 @@ fn judge(
     let verdict = match (first_failure, unstable, pending) {
         (Some(mut failures), unstable, _) => {
             if failed < runs {
-                failures.insert(
-                    0,
-                    format!("instable : échoue {failed} fois sur {runs} exécutions"),
-                );
+                failures.insert(0, format!("unstable: failed {failed} of {runs} runs"));
             } else if runs > 1 && requested.is_some() {
-                failures.insert(0, format!("échoue à chacune des {runs} exécutions"));
+                failures.insert(0, format!("failed all {runs} runs"));
             }
             failures.extend(unstable);
             Verdict::Fail(failures)
@@ -594,11 +598,11 @@ fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<Stri
             (a != b).then(|| {
                 let (a, b) = (context::clip_value(a), context::clip_value(b));
                 format!(
-                    "valeur instable : « {name} » vaut « {a} » à l'exécution {first_run}, \
-                     « {b} » à l'exécution {run} \
-                     (rends cette sortie déterministe ; si elle dépend de l'aléa ou de \
-                     l'horloge, contrôle-les par une entrée, ou déclare-les dans \
-                     given.uncontrolled et cite-les avec varies)"
+                    "unstable value: `{name}` is \"{a}\" in run {first_run}, \
+                     \"{b}\" in run {run} \
+                     (make this output deterministic; if it depends on randomness or \
+                     the clock, control them with an input, or declare them in \
+                     given.uncontrolled and reference them with varies)"
                 )
             })
         })
@@ -619,7 +623,7 @@ fn outputs(
         let outcome = exec::run(test, options)?;
         if let Verdict::Fail(failures) = check::verdict(&test.then, &outcome).0 {
             return Err(format!(
-                "le test échoue déjà, rien n'est rempli :\n{}",
+                "the test already fails, nothing was filled:\n{}",
                 failures.join("\n")
             ));
         }
@@ -633,7 +637,7 @@ fn outputs(
                     };
                     if !same {
                         return Err(format!(
-                            "{channel} : sortie différente d'une exécution à l'autre, rien n'est rempli"
+                            "{channel}: output differs from one run to the next, nothing was filled"
                         ));
                     }
                 }
@@ -648,8 +652,7 @@ fn outputs(
                 "stdout" => outcome.stdout.clone(),
                 _ => outcome.stderr.clone(),
             };
-            String::from_utf8(bytes)
-                .map_err(|_| format!("{channel} : sortie qui n'est pas du texte UTF-8"))
+            String::from_utf8(bytes).map_err(|_| format!("{channel}: output is not UTF-8 text"))
         })
         .collect()
 }
@@ -701,7 +704,7 @@ fn resolve_cli(cli: &Path) -> Result<PathBuf, String> {
         return if cli.is_file() {
             Ok(std::path::absolute(cli).unwrap_or_else(|_| cli.to_path_buf()))
         } else {
-            Err("fichier introuvable".into())
+            Err("file not found".into())
         };
     }
     let path = std::env::var_os("PATH").unwrap_or_default();
@@ -717,7 +720,7 @@ fn resolve_cli(cli: &Path) -> Result<PathBuf, String> {
             }
         }
     }
-    Err("introuvable dans le PATH".into())
+    Err("not found in PATH".into())
 }
 
 /// Ligne de commande affichée dans les rapports : `pimo --seed 1`.
@@ -741,11 +744,11 @@ fn discover(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
     for path in paths {
         if path.is_dir() {
-            walk(path, &mut files).map_err(|e| format!("{} : {e}", path.display()))?;
+            walk(path, &mut files).map_err(|e| format!("{}: {e}", path.display()))?;
         } else if path.is_file() {
             files.push(path.clone());
         } else {
-            return Err(format!("{} : introuvable", path.display()));
+            return Err(format!("{}: not found", path.display()));
         }
     }
     // `./a.clispec.yaml` s'affiche `a.clispec.yaml`.
@@ -757,7 +760,7 @@ fn discover(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     files.sort();
     files.dedup();
     if files.is_empty() {
-        return Err(format!("aucun fichier *{EXTENSION} trouvé"));
+        return Err(format!("no *{EXTENSION} file found"));
     }
     Ok(files)
 }
@@ -780,7 +783,7 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 fn error(message: &str) -> u8 {
-    eprintln!("erreur : {message}");
+    eprintln!("error: {message}");
     ERROR
 }
 

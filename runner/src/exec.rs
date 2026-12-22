@@ -57,7 +57,7 @@ impl Outcome {
         if self.dir_name.is_empty() {
             return text.to_owned();
         }
-        text.replace(&self.dir_name, "<répertoire du test>")
+        text.replace(&self.dir_name, "<test directory>")
     }
 }
 
@@ -74,13 +74,13 @@ pub enum FileState {
 
 /// Lance la commande d'un test. Une erreur signifie que le test n'a pas pu s'exécuter.
 pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
-    let dir = tempfile::tempdir().map_err(|e| format!("répertoire temporaire : {e}"))?;
+    let dir = tempfile::tempdir().map_err(|e| format!("temporary directory: {e}"))?;
     for (name, content) in &test.given.files {
         let path = dir.path().join(relative_path(name)?);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("given.files.{name} : {e}"))?;
+            std::fs::create_dir_all(parent).map_err(|e| format!("given.files.{name}: {e}"))?;
         }
-        std::fs::write(&path, content).map_err(|e| format!("given.files.{name} : {e}"))?;
+        std::fs::write(&path, content).map_err(|e| format!("given.files.{name}: {e}"))?;
     }
 
     let mut command = Command::new(&options.cli);
@@ -111,7 +111,7 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
 
     let mut child = command
         .spawn()
-        .map_err(|e| format!("impossible de lancer « {} » : {e}", options.cli.display()))?;
+        .map_err(|e| format!("cannot run {}: {e}", options.cli.display()))?;
 
     let stdin = test.given.stdin.clone().unwrap_or_default().into_bytes();
     let mut pipe = child.stdin.take().expect("stdin redirigé");

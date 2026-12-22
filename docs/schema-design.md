@@ -364,7 +364,7 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
 ### Ce que fait le runner
 
 - `run`, son résumé Markdown et `validate` comptent les dérogations, une par
-  test et par frontière : `Dérogations : 2 (random : 1, clock : 1)`.
+  test et par frontière : `Uncontrolled boundaries: 2 (random: 1, clock: 1)`.
 - `--strict` (`run` et `validate`) les refuse : une spec qui en déclare est
   invalide, et aucun test n'est exécuté. `--allow random`, répétable, admet une
   frontière malgré `--strict`.

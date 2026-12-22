@@ -41,11 +41,11 @@ fn render(suites: &[Suite], derogations: Option<&str>) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "### {status} clispec : {passed} réussi(s), {failed} échoué(s), {pending} à remplir, sur {total}\n"
+        "### {status} clispec: {passed} passed, {failed} failed, {pending} to fill, {total} total\n"
     );
 
     if !suites.is_empty() {
-        out.push_str("| Spec | Réussis | Échoués | À remplir |\n|---|---:|---:|---:|\n");
+        out.push_str("| Spec | Passed | Failed | To fill |\n|---|---:|---:|---:|\n");
         for suite in suites {
             let (p, f, s) = tally(suite);
             let mark = if f > 0 {
@@ -78,7 +78,7 @@ fn render(suites: &[Suite], derogations: Option<&str>) -> String {
         })
         .collect();
     if !failures.is_empty() {
-        out.push_str("#### Échecs\n\n");
+        out.push_str("#### Failures\n\n");
         for (suite, case, lines) in failures {
             let body = format!(
                 "$ {}\n{}",
@@ -146,17 +146,17 @@ mod tests {
                 file: "spec/10.clispec.yaml".into(),
                 cases: vec![case(
                     "compte <tout>",
-                    Verdict::Fail(vec!["stdout : ```\n-2\n+3".into()]),
+                    Verdict::Fail(vec!["stdout: ```\n-2\n+3".into()]),
                 )],
             },
         ];
-        let md = render(&suites, Some("Dérogations : 1 (random : 1)"));
+        let md = render(&suites, Some("Uncontrolled boundaries: 1 (random: 1)"));
         assert!(
-            md.contains("|\n\nDérogations : 1 (random : 1)\n\n#### Échecs"),
+            md.contains("|\n\nUncontrolled boundaries: 1 (random: 1)\n\n#### Failures"),
             "{md}"
         );
         assert!(
-            md.starts_with("### ❌ clispec : 1 réussi(s), 1 échoué(s), 1 à remplir, sur 3\n"),
+            md.starts_with("### ❌ clispec: 1 passed, 1 failed, 1 to fill, 3 total\n"),
             "{md}"
         );
         assert!(
@@ -174,7 +174,7 @@ mod tests {
             "{md}"
         );
         assert!(
-            md.contains("````\n$ outil -l\nstdout : ```\n-2\n+3\n````"),
+            md.contains("````\n$ outil -l\nstdout: ```\n-2\n+3\n````"),
             "{md}"
         );
     }
@@ -188,10 +188,10 @@ mod tests {
         }];
         let md = render(&suites, None);
         assert!(
-            md.starts_with("### ✅ clispec : 1 réussi(s), 0 échoué(s), 0 à remplir, sur 1"),
+            md.starts_with("### ✅ clispec: 1 passed, 0 failed, 0 to fill, 1 total"),
             "{md}"
         );
-        assert!(!md.contains("Échecs"));
+        assert!(!md.contains("Failures"));
     }
 
     #[test]

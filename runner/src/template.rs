@@ -138,13 +138,13 @@ pub fn check(outputs: &[Output], vars: &BTreeMap<String, Var>) -> Result<Binding
     let at = |b: &Binding| {
         let text = jobs[b.job].text;
         let line = text[..b.start].matches('\n').count() + 1;
-        format!("{}, ligne {line}", outputs[b.job].label)
+        format!("{}, line {line}", outputs[b.job].label)
     };
     for (name, occurrences) in &seen {
         let first = occurrences[0];
         if let Some(other) = occurrences.iter().find(|b| b.value != first.value) {
             return Err(Mismatch::Conflict(format!(
-                "« {name} » vaut « {} » ({}), mais « {} » ({})",
+                "`{name}` is \"{}\" ({}) but \"{}\" ({})",
                 clip_value(first.value),
                 at(first),
                 clip_value(other.value),
@@ -158,8 +158,8 @@ pub fn check(outputs: &[Output], vars: &BTreeMap<String, Var>) -> Result<Binding
                 && x[0].value == y[0].value
             {
                 return Err(Mismatch::Conflict(format!(
-                    "« {a} » ({}) et « {b} » ({}) valent toutes deux « {} », \
-                     alors qu'elles sont déclarées distinct",
+                    "`{a}` ({}) and `{b}` ({}) are both \"{}\", \
+                     but they are declared distinct",
                     at(x[0]),
                     at(y[0]),
                     clip_value(x[0].value)
@@ -168,7 +168,7 @@ pub fn check(outputs: &[Output], vars: &BTreeMap<String, Var>) -> Result<Binding
         }
     }
     Err(Mismatch::Conflict(
-        "aucune valeur des variables ne satisfait tous les modèles à la fois".into(),
+        "no variable values satisfy all the templates at once".into(),
     ))
 }
 
@@ -392,8 +392,8 @@ mod tests {
         let Mismatch::Conflict(message) = err else {
             panic!("conflit attendu : {err:?}");
         };
-        assert!(message.contains("« B » (stdout, ligne 1)"), "{message}");
-        assert!(message.contains("« C » (stdout, ligne 2)"), "{message}");
+        assert!(message.contains("\"B\" (stdout, line 1)"), "{message}");
+        assert!(message.contains("\"C\" (stdout, line 2)"), "{message}");
     }
 
     #[test]
@@ -415,15 +415,12 @@ mod tests {
                 "{\"name\":\"{{p}}\"}\n",
                 "{\"name\":\"Marcel\"}\n",
             ),
-            out("fichier cache.jsonl", "value={{p}}\n", "value=Mathieu\n"),
+            out("file cache.jsonl", "value={{p}}\n", "value=Mathieu\n"),
         ];
         let Err(Mismatch::Conflict(message)) = check(&outputs, &v) else {
             panic!("conflit attendu");
         };
-        assert!(
-            message.contains("fichier cache.jsonl, ligne 1"),
-            "{message}"
-        );
+        assert!(message.contains("file cache.jsonl, line 1"), "{message}");
     }
 
     #[test]

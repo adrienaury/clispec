@@ -87,11 +87,11 @@ pub fn apply(text: &str, edits: &[Edit]) -> Result<String, String> {
     let result = lines.join("\n");
 
     let spec = crate::spec::parse(&result)
-        .map_err(|errors| format!("le fichier modifié est invalide : {}", errors.join(" ; ")))?;
+        .map_err(|errors| format!("the modified file is invalid: {}", errors.join("; ")))?;
     for edit in edits {
         if read_back(&spec, edit) != Some(edit.value.as_str()) {
             return Err(format!(
-                "tests[{}].{} : la valeur relue diffère de la sortie, rien n'est écrit",
+                "tests[{}].{}: the value read back differs from the output, nothing was written",
                 edit.test, edit.channel
             ));
         }
@@ -125,7 +125,7 @@ fn key_line(lines: &[String], edit: &Edit) -> Result<usize, String> {
                 Ok(index)
             } else {
                 Err(format!(
-                    "tests[{}].{} : ligne {} non modifiable automatiquement (style YAML non pris en charge)",
+                    "tests[{}].{}: line {} cannot be edited automatically (unsupported YAML style)",
                     edit.test,
                     edit.channel,
                     index + 1
@@ -134,7 +134,7 @@ fn key_line(lines: &[String], edit: &Edit) -> Result<usize, String> {
         }
     }
     Err(format!(
-        "tests[{}].{} : clé introuvable près de la ligne {} (style YAML non pris en charge)",
+        "tests[{}].{}: key not found near line {} (unsupported YAML style)",
         edit.test, edit.channel, edit.line
     ))
 }

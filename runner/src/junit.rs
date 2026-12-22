@@ -15,7 +15,7 @@ pub struct Case {
     pub command: String,
     pub seconds: f64,
     pub verdict: Verdict,
-    /// Contexte d'un échec : extrait des sorties non vérifiées.
+    /// Contexte d'un échec : extrait des sorties uncheckedes.
     pub context: Vec<String>,
 }
 
@@ -76,7 +76,7 @@ fn render(suites: &[Suite]) -> String {
                     let _ = writeln!(out, "{open}>");
                     let _ = writeln!(
                         out,
-                        "      <skipped message=\"{} à remplir\"/>",
+                        "      <skipped message=\"{} to fill\"/>",
                         escape(&channels.join(", "))
                     );
                     let _ = writeln!(out, "    </testcase>");
@@ -151,10 +151,10 @@ mod tests {
                     command: "outil".into(),
                     seconds: 0.03,
                     verdict: Verdict::Fail(vec![
-                        "exit : attendu 0, obtenu 1".into(),
-                        "stdout : contrôle \u{1b}".into(),
+                        "exit: expected 0, got 1".into(),
+                        "stdout: contrôle \u{1b}".into(),
                     ]),
-                    context: vec!["stderr (non vérifié) :".into(), "  | cause".into()],
+                    context: vec!["stderr (unchecked):".into(), "  | cause".into()],
                 },
             ],
         }
@@ -173,14 +173,14 @@ mod tests {
             "{xml}"
         );
         assert!(
-            xml.contains(r#"<skipped message="stdout à remplir"/>"#),
+            xml.contains(r#"<skipped message="stdout to fill"/>"#),
             "{xml}"
         );
         assert!(
             xml.contains(r#"name="échoue &amp; &quot;cite&quot;""#),
             "{xml}"
         );
-        assert!(xml.contains(r#"<failure message="exit : attendu 0, obtenu 1">exit : attendu 0, obtenu 1&#10;stdout : contrôle �&#10;stderr (non vérifié) :&#10;  | cause</failure>"#), "{xml}");
+        assert!(xml.contains(r#"<failure message="exit: expected 0, got 1">exit: expected 0, got 1&#10;stdout: contrôle �&#10;stderr (unchecked):&#10;  | cause</failure>"#), "{xml}");
     }
 
     #[test]

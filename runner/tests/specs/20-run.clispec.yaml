@@ -24,7 +24,7 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   - name: un écart exact est montré sous forme de diff, avec la commande lancée
     given:
@@ -44,16 +44,16 @@ tests:
           ✗ t
               $ cli-factice --stdout 'bonjour
         ' --stderr 'un mot'
-              stdout : différent de l'attendu
-              --- attendu
-              +++ obtenu
+              stdout: differs from expected
+              --- expected
+              +++ actual
               @@ -1 +1 @@
               -autre
               +bonjour
-              stderr (non vérifié) :
+              stderr (unchecked):
                 | un mot
 
-        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+        0 passed, 1 failed, 0 to fill, 1 total
 
   - name: un code retour inattendu est signalé
     given:
@@ -72,9 +72,9 @@ tests:
         a.clispec.yaml — a
           ✗ t
               $ cli-factice --exit 3
-              exit : attendu 0, obtenu 3
+              exit: expected 0, got 3
 
-        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+        0 passed, 1 failed, 0 to fill, 1 total
 
   - name: l'entrée standard est transmise
     given:
@@ -95,7 +95,7 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   # SystemRoot est déclaré pour que la sortie soit la même partout : sous
   # Windows, c'est la seule variable de l'hôte transmise d'office, et une
@@ -121,7 +121,7 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   - name: fichiers donnés, écrits et absents
     given:
@@ -146,7 +146,7 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   - name: un fichier écrit alors qu'il ne devrait pas exister
     given:
@@ -167,10 +167,10 @@ tests:
         a.clispec.yaml — a
           ✗ t
               $ cli-factice --write out.txt x
-              fichier manquant.txt : absent
-              fichier out.txt : ne devrait pas exister
+              file manquant.txt: missing
+              file out.txt: should not exist
 
-        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+        0 passed, 1 failed, 0 to fill, 1 total
 
   - name: un délai dépassé arrête le CLI et fait échouer le test
     given:
@@ -187,9 +187,9 @@ tests:
         a.clispec.yaml — a
           ✗ t
               $ cli-factice --sleep 5
-              délai dépassé (1 s), processus arrêté
+              timed out (1 s), process killed
 
-        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+        0 passed, 1 failed, 0 to fill, 1 total
 
   - name: une spec invalide empêche toute exécution
     given:
@@ -201,8 +201,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests : [] has less than 1 item
-        1 fichier(s) invalide(s) : aucun test exécuté
+            /tests: [] has less than 1 item
+        1 invalid file: no test was run
 
   - name: un nom seul est cherché dans le PATH
     given:
@@ -213,7 +213,7 @@ tests:
       exit: 2
       stdout: ""
       stderr: |
-        erreur : --cli cli-qui-n-existe-pas : introuvable dans le PATH
+        error: --cli cli-qui-n-existe-pas: not found in PATH
 
   - name: un chemin doit désigner un fichier existant
     given:
@@ -223,7 +223,7 @@ tests:
     then:
       exit: 2
       stderr: |
-        erreur : --cli ./absent : fichier introuvable
+        error: --cli ./absent: file not found
 
   - name: --cli est obligatoire pour exécuter
     given:
@@ -257,8 +257,8 @@ tests:
       exit: 2
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/when : "sh -c 'echo ok'" is not of type "array"
-        1 fichier(s) invalide(s) : aucun test exécuté
+            /tests/0/when: "sh -c 'echo ok'" is not of type "array"
+        1 invalid file: no test was run
 
   - name: --runs relance chaque test et signale un test instable
     given:
@@ -281,10 +281,10 @@ tests:
           a.clispec.yaml — a
             ✗ t
                 $ cli-factice --exit-random
-                instable : échoue {{n}} fois sur 40 exécutions
-                exit : attendu 0, obtenu 1
+                unstable: failed {{n}} of 40 runs
+                exit: expected 0, got 1
 
-          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+          0 passed, 1 failed, 0 to fill, 1 total
 
   - name: --runs indique un test qui échoue à chaque exécution
     given:
@@ -306,11 +306,11 @@ tests:
         a.clispec.yaml — a
           ✗ t
               $ cli-factice --exit 1
-              échoue à chacune des 3 exécutions
-              exit : attendu 0, obtenu 1
+              failed all 3 runs
+              exit: expected 0, got 1
           ✓ u
 
-        1 réussi(s), 1 échoué(s), 0 à remplir, sur 2
+        1 passed, 1 failed, 0 to fill, 2 total
 
   - name: --runs vaut au moins 1
     given:
@@ -359,10 +359,10 @@ tests:
               <testsuite name="Rapport" file="a.clispec.yaml" tests="3" failures="1" errors="0" skipped="1" time="{{suite}}">
                 <testcase name="réussi" classname="a.clispec.yaml" file="a.clispec.yaml" time="{{t1}}"/>
                 <testcase name="échoue &amp; le dit" classname="a.clispec.yaml" file="a.clispec.yaml" time="{{t2}}">
-                  <failure message="exit : attendu 0, obtenu 3">exit : attendu 0, obtenu 3</failure>
+                  <failure message="exit: expected 0, got 3">exit: expected 0, got 3</failure>
                 </testcase>
                 <testcase name="à remplir" classname="a.clispec.yaml" file="a.clispec.yaml" time="{{t3}}">
-                  <skipped message="stdout à remplir"/>
+                  <skipped message="stdout to fill"/>
                 </testcase>
               </testsuite>
             </testsuites>
@@ -376,7 +376,7 @@ tests:
       exit: 2
       vars:
         cause: { regex: '.+' }
-      stderr: { template: "erreur : --junit dossier-absent/rapport.xml : {{cause}}\n" }
+      stderr: { template: "error: --junit dossier-absent/rapport.xml: {{cause}}\n" }
 
   - name: --summary ajoute un résumé Markdown à la fin du fichier
     given:
@@ -400,19 +400,19 @@ tests:
       files:
         resume.md: |+
           ## Étape précédente
-          ### ❌ clispec : 1 réussi(s), 1 échoué(s), 0 à remplir, sur 2
+          ### ❌ clispec: 1 passed, 1 failed, 0 to fill, 2 total
 
-          | Spec | Réussis | Échoués | À remplir |
+          | Spec | Passed | Failed | To fill |
           |---|---:|---:|---:|
           | ❌ `a.clispec.yaml` — Rapport | 1 | 1 | 0 |
 
-          #### Échecs
+          #### Failures
 
           <details><summary><code>a.clispec.yaml</code> — échoue</summary>
 
           ```
           $ cli-factice --exit 3
-          exit : attendu 0, obtenu 3
+          exit: expected 0, got 3
           ```
 
           </details>
