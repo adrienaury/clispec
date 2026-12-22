@@ -7,6 +7,13 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/adrienaury/clispec/compare/v0.4.0...v0.4.1) - 2026-12-22
+
+### Added
+
+- *(runner)* Montrer le contexte d'un échec, et ajouter --trace ([#32](https://github.com/adrienaury/clispec/pull/32))
+- *(runner)* Passer tout ce que clispec affiche en anglais ([#35](https://github.com/adrienaury/clispec/pull/35))
+
 ## [0.4.0](https://github.com/adrienaury/clispec/compare/v0.3.0...v0.4.0) - 2026-12-22
 
 ### Changed
