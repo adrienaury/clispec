@@ -7,6 +7,16 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/adrienaury/clispec/compare/v0.3.0...v0.4.0) - 2026-12-22
+
+### Changed
+
+- *(runner)* Une valeur instable demande d'abord de rendre la sortie déterministe, avant de proposer une dérogation ([#27](https://github.com/adrienaury/clispec/pull/27))
+
+### Removed
+
+- *(dsl)* [**breaking**] `contains` comme attendu de `stdout`, `stderr` et `then.files` : écrire la sortie entière, avec `template` et `vars` pour les parties libres, ou la retirer de `then` ([#27](https://github.com/adrienaury/clispec/pull/27))
+
 ## [0.3.0](https://github.com/adrienaury/clispec/compare/v0.2.2...v0.3.0) - 2026-12-21
 
 ### Added
