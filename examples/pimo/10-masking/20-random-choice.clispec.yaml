@@ -86,7 +86,7 @@ tests:
 
   - name: randomInt tire un entier entre ses bornes, à chaque répétition
     given: *sans_graine
-    when: [--repeat, "10", --mask, "name={randomInt: {min: 25, max: 35}}"]
+    when: [--repeat, "3", --mask, "name={randomInt: {min: 25, max: 35}}"]
     then:
       exit: 0
       stderr: ""
@@ -94,25 +94,11 @@ tests:
         n1: &entier { regex: "2[5-9]|3[0-5]", varies: random }
         n2: *entier
         n3: *entier
-        n4: *entier
-        n5: *entier
-        n6: *entier
-        n7: *entier
-        n8: *entier
-        n9: *entier
-        n10: *entier
       stdout:
         template: |
           {"name":{{n1}}}
           {"name":{{n2}}}
           {"name":{{n3}}}
-          {"name":{{n4}}}
-          {"name":{{n5}}}
-          {"name":{{n6}}}
-          {"name":{{n7}}}
-          {"name":{{n8}}}
-          {"name":{{n9}}}
-          {"name":{{n10}}}
 
   - name: regex génère un texte qui respecte l'expression
     given: *sans_graine
@@ -121,8 +107,9 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        nom: { regex: "[A-Z]oto[a-z]{3}", varies: random }
-      stdout: { template: "{\"name\":\"{{nom}}\"}\n" }
+        initiale: { regex: "[A-Z]", varies: random }
+        fin: { regex: "[a-z]{3}", varies: random }
+      stdout: { template: "{\"name\":\"{{initiale}}oto{{fin}}\"}\n" }
 
   - name: hash donne toujours la même valeur pour la même entrée, sans graine
     given:

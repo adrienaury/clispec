@@ -71,22 +71,21 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout:
-        template: |
-          a.clispec.yaml — a
-            ✗ t
-                $ cli-factice --stdout {{commande}}
-                stdout : ne correspond pas au modèle
-                --- modèle
-                +++ obtenu
-                @@ -1,2 +1,2 @@
-                 Marcel
-                -fin
-                +autre
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --stdout 'Marcel
+        autre
+        '
+              stdout : ne correspond pas au modèle
+              --- modèle
+              +++ obtenu
+              @@ -1,2 +1,2 @@
+               Marcel
+              -fin
+              +autre
 
-          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
-      vars:
-        commande: { regex: "'Marcel\nautre\n'" }
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
   - name: une variable qui prend deux valeurs est signalée avec ses emplacements
     given:
