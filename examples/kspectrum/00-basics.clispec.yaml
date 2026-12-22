@@ -1,0 +1,120 @@
+name: Basic launch
+description: |
+  First behaviors to implement: help, version, and usage errors. A usage error is
+  one logfmt line on stderr, with exit code 2 and nothing on stdout.
+tests:
+  # Fails with 0.1.1: the possible values are described in French, in an English help.
+  - name: --help shows the help
+    when: [--help]
+    then:
+      exit: 0
+      stdout: |
+        Exact spectrum of k-anonymity class sizes, computed in streaming.
+
+        Reads JSON Lines on stdin, writes the JSON report on stdout and logs on stderr.
+
+        Usage: kspectrum [OPTIONS]
+               kspectrum <COMMAND>
+
+        Commands:
+          compare  Compare two reports computed with the same measurement parameters
+          help     Print this message or the help of the given subcommand(s)
+
+        Options:
+          -c, --config <FILE>
+                  YAML configuration file (unknown keys are rejected)
+
+          -q, --quasi-identifier <PATH>
+                  Quasi-identifier, as a dotted path (repeatable)
+
+          -i, --identifier <PATH>
+                  Direct identifier attribute, as a dotted path (repeatable: composite identifier)
+
+          -t, --threshold <T>
+                  Truncation threshold T, at least 2 [default: 10]
+
+              --signature <SIGNATURE>
+                  How a person's signature is built [default: multiset]
+
+                  Possible values:
+                  - multiset: Multiset of tuples: the number of lines per person counts
+                  - set:      Set of tuples: repetitions are ignored
+
+          -m, --max-memory <SIZE>
+                  Memory budget: auto, unlimited or a size (B, KiB, MiB, GiB; at least 1KiB) [default: auto]
+
+          -p, --partitions <P>
+                  Number of spill partitions P, at least 2 [default: 16]
+
+              --spill-dir <DIR>
+                  Directory for temporary spill files [default: system temporary directory]
+
+              --missing-identifier <MISSING_IDENTIFIER>
+                  What to do with a line without identifier [default: isolate]
+
+                  Possible values:
+                  - isolate: The line is a unit of its own
+                  - fail:    The run fails
+
+              --hash-bits <BITS>
+                  Hash size in bits: 64 or 128 (the signature is always 128 bits) [default: 64]
+
+              --min-k <K>
+                  Exit with code 3 if a class has k < K (1 ≤ K ≤ T)
+
+              --skip-invalid
+                  Skip invalid lines and non-object lines, with an alert
+
+          -o, --output <FILE>
+                  Report destination, - for stdout [default: -]
+
+          -l, --log-level <LOG_LEVEL>
+                  Log level on stderr [default: warn]
+
+                  Possible values:
+                  - trace: Internal details
+                  - debug: Diagnostics
+                  - info:  Progress: memory budget used, summary of the run
+                  - warn:  Alerts of the report (default level)
+                  - error: Errors
+
+          -h, --help
+                  Print help (see a summary with '-h')
+
+          -V, --version
+                  Print version
+      stderr: ""
+
+  - name: --version shows the name and the version
+    when: [--version]
+    then:
+      exit: 0
+      vars:
+        version: { regex: '[0-9]+\.[0-9]+\.[0-9]+' }
+      stdout:
+        template: |
+          kspectrum {{version}}
+      stderr: ""
+
+  - name: without arguments, a quasi-identifier is required
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="at least one quasi-identifier is required (-q)"
+
+  - name: an identifier alone is not enough
+    when: [-i, id]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="at least one quasi-identifier is required (-q)"
+
+  - name: an unknown option is refused
+    when: [-q, age, --foo]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="unexpected argument '--foo' found"

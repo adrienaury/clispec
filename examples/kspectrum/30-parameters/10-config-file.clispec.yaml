@@ -1,0 +1,90 @@
+name: Configuration file
+description: |
+  Parameters can be written in a YAML file (-c). An option wins over the file, and
+  a list given as an option replaces the one of the file. Unknown keys are refused.
+tests:
+  - name: the parameters are read from the file
+    given:
+      files:
+        conf.yaml: &conf |
+          quasiIdentifiers: [age, cp]
+          identifier: [id]
+          threshold: 5
+      stdin: &people |
+        {"id":"p1","age":30,"cp":"44000"}
+        {"id":"p2","age":30,"cp":"44000"}
+        {"id":"p3","age":30,"cp":"44000"}
+        {"id":"p4","age":41,"cp":"44100"}
+        {"id":"p5","age":41,"cp":"44100"}
+        {"id":"p6","age":52,"cp":"44200"}
+    when: [-c, conf.yaml]
+    then:
+      exit: 0
+      vars:
+        fingerprint: { regex: '[0-9a-f]{16}' }
+      stdout:
+        template: |
+          {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"k":3,"classes":1},{"k":4,"classes":0},{"kMin":5,"classes":0}],"records":6,"persons":6,"classes":3,"personsAtRisk":6,"alerts":[],"meta":{"fingerprint":"{{fingerprint}}","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":5,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: an option wins over the file
+    given:
+      files:
+        conf.yaml: *conf
+      stdin: *people
+    when: [-c, conf.yaml, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":1}],"records":6,"persons":6,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: a list given as an option replaces the one of the file
+    given:
+      files:
+        conf.yaml: *conf
+      stdin: |
+        {"id":"a","age":30,"cp":"44000"}
+        {"id":"b","age":30,"cp":"44100"}
+    when: [-c, conf.yaml, -q, age, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: an unknown key is refused
+    given:
+      files:
+        conf.yaml: |
+          quasiIdentifiers: [age]
+          treshold: 3
+    when: [-c, conf.yaml]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="invalid config file conf.yaml: line 2 column 1: unknown field `treshold`, expected one of `quasiIdentifiers`, `identifier`, `threshold`, `signature`, `maxMemory`, `partitions`, `spillDir`, `missingIdentifier`, `hashBits`, `minK`, `skipInvalid`, `output`, `logLevel`"
+
+  - name: invalid YAML is refused
+    given:
+      files:
+        conf.yaml: |
+          quasiIdentifiers: [age
+    when: [-c, conf.yaml]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="invalid config file conf.yaml: line 1 column 19: unclosed bracket '['"
+
+  - name: a file that does not exist is an error
+    when: [-c, absent.yaml]
+    then:
+      exit: 2
+      vars:
+        cause: { regex: '.+' } # given by the system
+      stdout: ""
+      stderr:
+        template: |
+          level=error code=USAGE message="cannot read config file absent.yaml: {{cause}}"

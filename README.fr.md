@@ -256,7 +256,7 @@ La documentation autre que ce README est en anglais.
 | `runner/` | runner en Rust, et ses propres specs (`runner/tests/specs/`) |
 | `skills/` | skill pour agents de code (plugin Claude Code, `.claude-plugin/`) |
 | `action.yml` | action GitHub (testée par le job `action` de la CI, avec `.github/action-test/`) |
-| `examples/` | specs d'exemple (PIMO) |
+| `examples/` | specs d'exemple (PIMO, kspectrum) |
 
 Les conventions de commit, de version et de release sont dans
 [CONTRIBUTING.md](CONTRIBUTING.md), la politique de sécurité dans

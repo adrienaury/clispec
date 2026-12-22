@@ -289,7 +289,7 @@ with its front matter) and can also be used by other agents.
 | `runner/` | the runner, in Rust, and its own specs (`runner/tests/specs/`) |
 | `skills/` | skill for coding agents (Claude Code plugin, `.claude-plugin/`) |
 | `action.yml` | GitHub action (tested by the `action` CI job, with `.github/action-test/`) |
-| `examples/` | example specs (PIMO) |
+| `examples/` | example specs (PIMO, kspectrum) |
 
 Commit, versioning and release conventions are in
 [CONTRIBUTING.md](CONTRIBUTING.md), and the security policy is in

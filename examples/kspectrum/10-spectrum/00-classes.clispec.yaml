@@ -1,0 +1,73 @@
+name: Classes and threshold
+description: |
+  The spectrum gives, for each k below the threshold, the number of classes of
+  exactly k persons, zeros included, then one bucket for the larger classes.
+tests:
+  - name: three classes of 3, 2 and 1 persons
+    given:
+      stdin: &people |
+        {"id":"p1","age":30,"cp":"44000"}
+        {"id":"p2","age":30,"cp":"44000"}
+        {"id":"p3","age":30,"cp":"44000"}
+        {"id":"p4","age":41,"cp":"44100"}
+        {"id":"p5","age":41,"cp":"44100"}
+        {"id":"p6","age":52,"cp":"44200"}
+    when: [-q, age, -q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: &report |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":1}],"records":6,"persons":6,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: long options are equivalent to short ones
+    given:
+      stdin: *people
+    when: [--quasi-identifier, age, --quasi-identifier, cp, --identifier, id, --threshold, "3"]
+    then:
+      exit: 0
+      stdout: *report
+      stderr: ""
+
+  - name: the default threshold is 10
+    given:
+      stdin: *people
+    when: [-q, age, -q, cp, -i, id]
+    then:
+      exit: 0
+      vars:
+        fingerprint: { regex: '[0-9a-f]{16}' }
+      stdout:
+        template: |
+          {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"k":3,"classes":1},{"k":4,"classes":0},{"k":5,"classes":0},{"k":6,"classes":0},{"k":7,"classes":0},{"k":8,"classes":0},{"k":9,"classes":0},{"kMin":10,"classes":0}],"records":6,"persons":6,"classes":3,"personsAtRisk":6,"alerts":[],"meta":{"fingerprint":"{{fingerprint}}","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":10,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: classes of 3 and 5 persons both fall into the last bucket
+    given:
+      stdin: |
+        {"id":"p1","age":20}
+        {"id":"p2","age":20}
+        {"id":"p3","age":20}
+        {"id":"p4","age":20}
+        {"id":"p5","age":20}
+        {"id":"p6","age":21}
+        {"id":"p7","age":21}
+        {"id":"p8","age":21}
+        {"id":"p9","age":22}
+        {"id":"p10","age":22}
+    when: [-q, age, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":2}],"records":10,"persons":10,"classes":3,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: an empty input gives an empty spectrum and an alert
+    given:
+      stdin: ""
+    when: [-q, age, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":0,"persons":0,"classes":0,"personsAtRisk":0,"alerts":[{"code":"EMPTY_INPUT"}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=EMPTY_INPUT

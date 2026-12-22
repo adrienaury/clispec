@@ -1,0 +1,67 @@
+name: Values of the quasi-identifiers
+description: |
+  Values are compared without any normalization. A dotted path reaches a nested
+  value, and a missing value is a value like any other, with an alert.
+tests:
+  - name: 75, "75" and 75.0 are three values
+    given:
+      stdin: |
+        {"id":"a","age":75}
+        {"id":"b","age":"75"}
+        {"id":"c","age":75.0}
+    when: [-q, age, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":3},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":3,"persons":3,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: absent and null are the same value, with an alert
+    given:
+      stdin: |
+        {"id":"a","age":30,"cp":null}
+        {"id":"b","age":30}
+        {"id":"c","age":30,"cp":"44000"}
+    when: [-q, age, -q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":3,"persons":3,"classes":2,"personsAtRisk":3,"alerts":[{"code":"NULL_QUASI_IDENTIFIER","field":"cp","records":2}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=NULL_QUASI_IDENTIFIER field=cp records=2
+
+  - name: a dotted path reaches a nested value
+    given:
+      stdin: |
+        {"id":"a","adresse":{"cp":"44000","ville":"Nantes"}}
+        {"id":"b","adresse":{"cp":"44000","ville":"Rezé"}}
+        {"id":"c","adresse":{}}
+    when: [-q, adresse.cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":3,"persons":3,"classes":2,"personsAtRisk":3,"alerts":[{"code":"NULL_QUASI_IDENTIFIER","field":"adresse.cp","records":1}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["adresse.cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=NULL_QUASI_IDENTIFIER field=adresse.cp records=1
+
+  - name: an array or an object is an error
+    given:
+      stdin: |
+        {"id":"a","cp":["44000"]}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        level=error code=NON_SCALAR_VALUE field=cp line=1
+
+  - name: an identifier must be a scalar too
+    given:
+      stdin: |
+        {"id":{"v":1},"cp":"44000"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        level=error code=NON_SCALAR_VALUE field=id line=1

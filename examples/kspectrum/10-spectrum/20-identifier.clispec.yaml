@@ -1,0 +1,94 @@
+name: Direct identifier
+description: |
+  The identifier links the lines of a person. It can be made of several attributes,
+  be missing on some lines, or not be given at all.
+tests:
+  - name: an identifier can be made of several attributes
+    given:
+      stdin: |
+        {"nom":"MARTIN","naissance":"1980-01-01","cp":"44000"}
+        {"nom":"MARTIN","naissance":"1980-01-01","cp":"44100"}
+        {"nom":"MARTIN","naissance":"1990-05-05","cp":"44000"}
+    when: [-q, cp, -i, nom, -i, naissance, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":2},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":3,"persons":2,"classes":2,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["nom","naissance"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  # (ab, c) and (a, bc) are two persons.
+  - name: the attributes are not concatenated
+    given:
+      stdin: |
+        {"x":"ab","y":"c","cp":"44000"}
+        {"x":"a","y":"bc","cp":"44000"}
+    when: [-q, cp, -i, x, -i, y, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["x","y"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: the text "1" and the number 1 are two identifiers
+    given:
+      stdin: |
+        {"id":"1","cp":"44000"}
+        {"id":1,"cp":"44100"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":2},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":2,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: a line whose identifier is absent or null is a unit of its own
+    given:
+      stdin: &missing |
+        {"id":"p1","cp":"44000"}
+        {"cp":"44000"}
+        {"id":null,"cp":"44100"}
+        {"id":"p2","cp":"44100"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":2},{"kMin":3,"classes":0}],"records":4,"persons":4,"classes":2,"personsAtRisk":4,"alerts":[{"code":"MISSING_IDENTIFIER","records":2,"rate":0.5}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=MISSING_IDENTIFIER records=2 rate=0.5
+
+  - name: an identifier is missing as soon as one of its attributes is
+    given:
+      stdin: |
+        {"nom":"MARTIN","naissance":"1980-01-01","cp":"44000"}
+        {"nom":"MARTIN","cp":"44000"}
+    when: [-q, cp, -i, nom, -i, naissance, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[{"code":"MISSING_IDENTIFIER","records":1,"rate":0.5}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["nom","naissance"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=MISSING_IDENTIFIER records=1 rate=0.5
+
+  - name: --missing-identifier fail stops at the first such line
+    given:
+      stdin: *missing
+    when: [-q, cp, -i, id, -t, "3", --missing-identifier, fail]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        level=error code=MISSING_IDENTIFIER line=2
+
+  - name: without an identifier, each line is a unit and an alert says so
+    given:
+      stdin: |
+        {"cp":"44000"}
+        {"cp":"44000"}
+        {"cp":"44100"}
+    when: [-q, cp, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":3,"persons":3,"classes":2,"personsAtRisk":3,"alerts":[{"code":"NO_IDENTIFIER"}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":[],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=NO_IDENTIFIER

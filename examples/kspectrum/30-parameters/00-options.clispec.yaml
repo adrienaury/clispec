@@ -1,0 +1,119 @@
+name: Options
+description: |
+  Bounds of the options, choice of the output, and the --min-k check, which has
+  its own exit code.
+tests:
+  - name: the threshold is at least 2
+    when: [-q, age, -t, "1"]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="threshold must be between 2 and 10000, got 1"
+
+  - name: the threshold is at most 10000
+    when: [-q, age, -t, "10001"]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="threshold must be between 2 and 10000, got 10001"
+
+  - name: hashes have 64 or 128 bits
+    when: [-q, age, --hash-bits, "32"]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="hash bits must be 64 or 128, got 32"
+
+  - name: a path has no empty segment
+    when: [-q, a..b]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="invalid quasi-identifier path \"a..b\": empty segment"
+
+  - name: a quasi-identifier is given only once
+    when: [-q, age, -q, age]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="duplicate quasi-identifier \"age\""
+
+  - name: --hash-bits 128 gives the same spectrum
+    given:
+      stdin: &people |
+        {"id":"p1","age":30,"cp":"44000"}
+        {"id":"p2","age":30,"cp":"44000"}
+        {"id":"p3","age":30,"cp":"44000"}
+        {"id":"p4","age":41,"cp":"44100"}
+        {"id":"p5","age":41,"cp":"44100"}
+        {"id":"p6","age":52,"cp":"44200"}
+    when: [-q, age, -q, cp, -i, id, -t, "3", --hash-bits, "128"]
+    then:
+      exit: 0
+      vars:
+        fingerprint: { regex: '[0-9a-f]{16}' }
+      stdout:
+        template: |
+          {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":1}],"records":6,"persons":6,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"{{fingerprint}}","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":128}}}
+      stderr: ""
+
+  - name: -o writes the report to a file, and nothing on stdout
+    given:
+      stdin: *people
+    when: [-q, age, -q, cp, -i, id, -t, "3", -o, report.json]
+    then:
+      exit: 0
+      stdout: ""
+      stderr: ""
+      files:
+        report.json: |
+          {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":1}],"records":6,"persons":6,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+
+  - name: an output that cannot be written is an error
+    given:
+      stdin: *people
+    when: [-q, age, -q, cp, -i, id, -t, "3", -o, absent/report.json]
+    then:
+      exit: 1
+      vars:
+        cause: { regex: '.+' } # given by the system
+      stdout: ""
+      stderr:
+        template: |
+          level=error code=OUTPUT_IO_ERROR path=absent/report.json message="{{cause}}"
+
+  - name: --min-k passes when every class is large enough
+    given:
+      stdin: |
+        {"id":"p1","age":20}
+        {"id":"p2","age":20}
+    when: [-q, age, -i, id, -t, "3", --min-k, "2"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: --min-k not reached exits with code 3, and still writes the report
+    given:
+      stdin: *people
+    when: [-q, age, -q, cp, -i, id, -t, "3", --min-k, "2"]
+    then:
+      exit: 3
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":1}],"records":6,"persons":6,"classes":3,"personsAtRisk":3,"alerts":[{"code":"MIN_K_VIOLATED","minK":2,"classes":1,"persons":1}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=error code=MIN_K_VIOLATED minK=2 classes=1 persons=1
+
+  - name: --min-k cannot exceed the threshold
+    when: [-q, age, -t, "3", --min-k, "4"]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="min-k must be between 1 and the threshold (3), got 4"

@@ -1,0 +1,61 @@
+name: Lines of the input
+description: |
+  Each line of stdin is a JSON object. An invalid line stops the run, with its
+  number and nothing on stdout, unless --skip-invalid is given.
+tests:
+  - name: blank lines are ignored, and the last line needs no newline
+    given:
+      stdin: "{\"id\":\"a\",\"cp\":\"44000\"}\n\n   \n{\"id\":\"b\",\"cp\":\"44000\"}"
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: a line that is not JSON is an error
+    given:
+      stdin: &broken |
+        {"id":"a","cp":"44000"}
+        {"id":"b","cp":
+        {"id":"c","cp":"44100"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        level=error code=INVALID_JSON line=2
+
+  - name: a line that is not an object is an error
+    given:
+      stdin: &array |
+        {"id":"a","cp":"44000"}
+        [1,2]
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        level=error code=NOT_AN_OBJECT line=2
+
+  - name: --skip-invalid ignores a line that is not JSON, with an alert
+    given:
+      stdin: *broken
+    when: [-q, cp, -i, id, -t, "3", --skip-invalid]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":2},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":2,"persons":2,"classes":2,"personsAtRisk":2,"alerts":[{"code":"INVALID_LINE_SKIPPED","lines":1}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=INVALID_LINE_SKIPPED lines=1
+
+  - name: --skip-invalid ignores a line that is not an object, with an alert
+    given:
+      stdin: *array
+    when: [-q, cp, -i, id, -t, "3", --skip-invalid]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":1,"persons":1,"classes":1,"personsAtRisk":1,"alerts":[{"code":"INVALID_LINE_SKIPPED","lines":1}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: |
+        level=warn code=INVALID_LINE_SKIPPED lines=1

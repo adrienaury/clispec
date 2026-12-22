@@ -1,0 +1,50 @@
+name: Log levels
+description: |
+  Logs are logfmt lines on stderr. The level hides lines on stderr, never the
+  alerts of the report.
+tests:
+  - name: -l error hides the alerts on stderr, not in the report
+    given:
+      stdin: |
+        {"id":"p1","cp":"44000"}
+        {"cp":"44000"}
+        {"id":null,"cp":"44100"}
+        {"id":"p2","cp":"44100"}
+    when: [-q, cp, -i, id, -t, "3", -l, error]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":2},{"kMin":3,"classes":0}],"records":4,"persons":4,"classes":2,"personsAtRisk":4,"alerts":[{"code":"MISSING_IDENTIFIER","records":2,"rate":0.5}],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  # -m controls the budget: by default, it depends on the memory of the machine.
+  - name: -l info adds the memory budget and the summary of the run
+    given:
+      uncontrolled:
+        clock: the summary gives the duration of the run, which no option can set
+      stdin: |
+        {"id":"p1","age":30,"cp":"44000"}
+        {"id":"p2","age":30,"cp":"44000"}
+        {"id":"p3","age":30,"cp":"44000"}
+        {"id":"p4","age":41,"cp":"44100"}
+        {"id":"p5","age":41,"cp":"44100"}
+        {"id":"p6","age":52,"cp":"44200"}
+    when: [-q, age, -q, cp, -i, id, -t, "3", -l, info, -m, "1MiB"]
+    then:
+      exit: 0
+      vars:
+        duration: { regex: '[0-9]+', varies: clock }
+      stdout: |
+        {"spectrum":[{"k":1,"classes":1},{"k":2,"classes":1},{"kMin":3,"classes":1}],"records":6,"persons":6,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr:
+        template: |
+          level=info code=MEMORY_BUDGET bytes=1048576 source=flag
+          level=info code=DONE records=6 persons=6 durationMs={{duration}}
+
+  - name: an unknown level is refused
+    when: [-q, age, -l, verbose]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="invalid value 'verbose' for '--log-level <LOG_LEVEL>'"

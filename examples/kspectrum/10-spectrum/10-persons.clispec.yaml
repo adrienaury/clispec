@@ -1,0 +1,74 @@
+name: Risk per person
+description: |
+  The unit is the person, not the line: lines with the same identifier are linked,
+  and two persons are in the same class if they have the same signature, the
+  multiset of their tuples of quasi-identifiers.
+tests:
+  # Line by line, 44000 and 44100 would each have k = 2.
+  - name: linked lines change the result
+    given:
+      stdin: |
+        {"id":"a","cp":"44000"}
+        {"id":"a","cp":"44100"}
+        {"id":"b","cp":"44000"}
+        {"id":"c","cp":"44100"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":3},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":4,"persons":3,"classes":3,"personsAtRisk":3,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: the order of the lines does not matter
+    given:
+      stdin: |
+        {"id":"a","cp":"44100"}
+        {"id":"b","cp":"44000"}
+        {"id":"b","cp":"44100"}
+        {"id":"a","cp":"44000"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":4,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: a signature is made of tuples, not of independent values
+    given:
+      stdin: |
+        {"id":"a","age":30,"cp":"44000"}
+        {"id":"a","age":40,"cp":"44100"}
+        {"id":"b","age":30,"cp":"44100"}
+        {"id":"b","age":40,"cp":"44000"}
+    when: [-q, age, -q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":2},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":4,"persons":2,"classes":2,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["age","cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: repetitions count by default
+    given:
+      stdin: &twice |
+        {"id":"a","cp":"44000"}
+        {"id":"a","cp":"44000"}
+        {"id":"b","cp":"44000"}
+    when: [-q, cp, -i, id, -t, "3"]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":2},{"k":2,"classes":0},{"kMin":3,"classes":0}],"records":3,"persons":2,"classes":2,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: --signature set ignores repetitions
+    given:
+      stdin: *twice
+    when: [-q, cp, -i, id, -t, "3", --signature, set]
+    then:
+      exit: 0
+      vars:
+        fingerprint: { regex: '[0-9a-f]{16}' }
+      stdout:
+        template: |
+          {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":1},{"kMin":3,"classes":0}],"records":3,"persons":2,"classes":1,"personsAtRisk":2,"alerts":[],"meta":{"fingerprint":"{{fingerprint}}","spilled":false,"params":{"quasiIdentifiers":["cp"],"identifier":["id"],"threshold":3,"signature":"set","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""

@@ -1,0 +1,219 @@
+name: Memory budget and spilling
+description: |
+  Above the memory budget, the tables are spilled to disk. The result never
+  changes: only meta.spilled does. 48 persons need at least 24 bytes each (a 64-bit
+  identifier and a 128-bit signature), more than the smallest budget, 1 KiB.
+tests:
+  - name: without a limit, nothing is spilled
+    given:
+      stdin: &persons |
+        {"id":1,"g":"u1"}
+        {"id":2,"g":"u2"}
+        {"id":3,"g":"u3"}
+        {"id":4,"g":"u4"}
+        {"id":5,"g":"u5"}
+        {"id":6,"g":"u6"}
+        {"id":7,"g":"u7"}
+        {"id":8,"g":"u8"}
+        {"id":9,"g":"u9"}
+        {"id":10,"g":"u10"}
+        {"id":11,"g":"u11"}
+        {"id":12,"g":"u12"}
+        {"id":13,"g":"g1"}
+        {"id":14,"g":"g2"}
+        {"id":15,"g":"g0"}
+        {"id":16,"g":"g1"}
+        {"id":17,"g":"g2"}
+        {"id":18,"g":"g0"}
+        {"id":19,"g":"g1"}
+        {"id":20,"g":"g2"}
+        {"id":21,"g":"g0"}
+        {"id":22,"g":"g1"}
+        {"id":23,"g":"g2"}
+        {"id":24,"g":"g0"}
+        {"id":25,"g":"g1"}
+        {"id":26,"g":"g2"}
+        {"id":27,"g":"g0"}
+        {"id":28,"g":"g1"}
+        {"id":29,"g":"g2"}
+        {"id":30,"g":"g0"}
+        {"id":31,"g":"g1"}
+        {"id":32,"g":"g2"}
+        {"id":33,"g":"g0"}
+        {"id":34,"g":"g1"}
+        {"id":35,"g":"g2"}
+        {"id":36,"g":"g0"}
+        {"id":37,"g":"g1"}
+        {"id":38,"g":"g2"}
+        {"id":39,"g":"g0"}
+        {"id":40,"g":"g1"}
+        {"id":41,"g":"g2"}
+        {"id":42,"g":"g0"}
+        {"id":43,"g":"g1"}
+        {"id":44,"g":"g2"}
+        {"id":45,"g":"g0"}
+        {"id":46,"g":"g1"}
+        {"id":47,"g":"g2"}
+        {"id":48,"g":"g0"}
+    when: [-q, g, -i, id, -t, "3", -m, unlimited]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":12},{"k":2,"classes":0},{"kMin":3,"classes":3}],"records":48,"persons":48,"classes":15,"personsAtRisk":12,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":false,"params":{"quasiIdentifiers":["g"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: above the budget, the result is the same
+    given:
+      files:
+        spill/.keep: ""
+      stdin: *persons
+    when: [-q, g, -i, id, -t, "3", -m, "1KiB", -p, "2", --spill-dir, spill]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":12},{"k":2,"classes":0},{"kMin":3,"classes":3}],"records":48,"persons":48,"classes":15,"personsAtRisk":12,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":true,"params":{"quasiIdentifiers":["g"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: the lines of a person can be far apart
+    given:
+      files:
+        spill/.keep: ""
+      stdin: |
+        {"id":0,"g":"g0"}
+        {"id":1,"g":"g1"}
+        {"id":2,"g":"g0"}
+        {"id":3,"g":"g1"}
+        {"id":4,"g":"g0"}
+        {"id":5,"g":"g1"}
+        {"id":6,"g":"g0"}
+        {"id":7,"g":"g1"}
+        {"id":8,"g":"g0"}
+        {"id":9,"g":"g1"}
+        {"id":10,"g":"g0"}
+        {"id":11,"g":"g1"}
+        {"id":12,"g":"g0"}
+        {"id":13,"g":"g1"}
+        {"id":14,"g":"g0"}
+        {"id":15,"g":"g1"}
+        {"id":16,"g":"g0"}
+        {"id":17,"g":"g1"}
+        {"id":18,"g":"g0"}
+        {"id":19,"g":"g1"}
+        {"id":20,"g":"g0"}
+        {"id":21,"g":"g1"}
+        {"id":22,"g":"g0"}
+        {"id":23,"g":"g1"}
+        {"id":24,"g":"g0"}
+        {"id":25,"g":"g1"}
+        {"id":26,"g":"g0"}
+        {"id":27,"g":"g1"}
+        {"id":28,"g":"g0"}
+        {"id":29,"g":"g1"}
+        {"id":30,"g":"g0"}
+        {"id":31,"g":"g1"}
+        {"id":32,"g":"g0"}
+        {"id":33,"g":"g1"}
+        {"id":34,"g":"g0"}
+        {"id":35,"g":"g1"}
+        {"id":36,"g":"g0"}
+        {"id":37,"g":"g1"}
+        {"id":38,"g":"g0"}
+        {"id":39,"g":"g1"}
+        {"id":40,"g":"g0"}
+        {"id":41,"g":"g1"}
+        {"id":42,"g":"g0"}
+        {"id":43,"g":"g1"}
+        {"id":44,"g":"g0"}
+        {"id":45,"g":"g1"}
+        {"id":46,"g":"g0"}
+        {"id":47,"g":"g1"}
+        {"id":0,"g":"h0"}
+        {"id":1,"g":"h1"}
+        {"id":2,"g":"h2"}
+        {"id":3,"g":"h0"}
+        {"id":4,"g":"h1"}
+        {"id":5,"g":"h2"}
+        {"id":6,"g":"h0"}
+        {"id":7,"g":"h1"}
+        {"id":8,"g":"h2"}
+        {"id":9,"g":"h0"}
+        {"id":10,"g":"h1"}
+        {"id":11,"g":"h2"}
+        {"id":12,"g":"h0"}
+        {"id":13,"g":"h1"}
+        {"id":14,"g":"h2"}
+        {"id":15,"g":"h0"}
+        {"id":16,"g":"h1"}
+        {"id":17,"g":"h2"}
+        {"id":18,"g":"h0"}
+        {"id":19,"g":"h1"}
+        {"id":20,"g":"h2"}
+        {"id":21,"g":"h0"}
+        {"id":22,"g":"h1"}
+        {"id":23,"g":"h2"}
+        {"id":24,"g":"h0"}
+        {"id":25,"g":"h1"}
+        {"id":26,"g":"h2"}
+        {"id":27,"g":"h0"}
+        {"id":28,"g":"h1"}
+        {"id":29,"g":"h2"}
+        {"id":30,"g":"h0"}
+        {"id":31,"g":"h1"}
+        {"id":32,"g":"h2"}
+        {"id":33,"g":"h0"}
+        {"id":34,"g":"h1"}
+        {"id":35,"g":"h2"}
+        {"id":36,"g":"h0"}
+        {"id":37,"g":"h1"}
+        {"id":38,"g":"h2"}
+        {"id":39,"g":"h0"}
+        {"id":40,"g":"h1"}
+        {"id":41,"g":"h2"}
+        {"id":42,"g":"h0"}
+        {"id":43,"g":"h1"}
+        {"id":44,"g":"h2"}
+        {"id":45,"g":"h0"}
+        {"id":46,"g":"h1"}
+        {"id":47,"g":"h2"}
+    when: [-q, g, -i, id, -t, "3", -m, "1KiB", -p, "2", --spill-dir, spill]
+    then:
+      exit: 0
+      stdout: |
+        {"spectrum":[{"k":1,"classes":0},{"k":2,"classes":0},{"kMin":3,"classes":6}],"records":96,"persons":48,"classes":6,"personsAtRisk":0,"alerts":[],"meta":{"fingerprint":"1335c9168ad50a66","spilled":true,"params":{"quasiIdentifiers":["g"],"identifier":["id"],"threshold":3,"signature":"multiset","missingIdentifier":"isolate","hashBits":64}}}
+      stderr: ""
+
+  - name: a spill directory that cannot be used is an error
+    given:
+      files:
+        file: ""
+      stdin: *persons
+    when: [-q, g, -i, id, -t, "3", -m, "1KiB", --spill-dir, file]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        level=error code=SPILL_IO_ERROR path=file
+
+  - name: the budget is at least 1 KiB
+    when: [-q, age, -m, "512B"]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="memory budget 512B is below the minimum of 1KiB"
+
+  - name: a budget that cannot be read is refused
+    when: [-q, age, -m, abc]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="invalid memory budget \"abc\": expected auto, unlimited or a size such as 512MiB (units: B, KiB, MiB, GiB)"
+
+  - name: there are at least 2 partitions
+    when: [-q, age, -p, "1"]
+    then:
+      exit: 2
+      stdout: ""
+      stderr: |
+        level=error code=USAGE message="partitions must be at least 2, got 1"
