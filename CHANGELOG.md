@@ -7,6 +7,12 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/adrienaury/clispec/compare/v0.4.1...v0.5.0) - 2026-12-22
+
+### Added
+
+- *(runner)* [**breaking**] Dire quoi écrire dans les messages d'erreur ([#37](https://github.com/adrienaury/clispec/pull/37)). Un domaine (`then.vars`) aux parenthèses déséquilibrées, comme `a)|(b`, est refusé.
+
 ## [0.4.1](https://github.com/adrienaury/clispec/compare/v0.4.0...v0.4.1) - 2026-12-22
 
 ### Added
