@@ -1,15 +1,98 @@
 name: Lancement de base
 description: |
-  Premiers comportements à implémenter : aide, option inconnue.
-  Aucun fichier de masquage n'est nécessaire.
+  Premiers comportements à implémenter : aide, option inconnue, configuration
+  absente, choix du fichier de configuration.
 tests:
   - name: --help affiche l'aide
     when: [--help]
     then:
       exit: 0
-      stdout: { contains: "Usage:" }
+      stdout: { contains: "Usage:\n  pimo [flags]\n" }
+      stderr: ""
 
   - name: une option inconnue est refusée
     when: [-unknown]
     then:
       exit: 1
+      stdout: ""
+
+  - name: sans masking.yml, une erreur nomme le fichier attendu
+    given: &horloge
+      uncontrolled:
+        clock: PIMO horodate ses logs avec l'heure système, sans option pour la fixer
+    then:
+      exit: 1
+      stdout: ""
+      vars:
+        heure: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
+      stderr:
+        template: |
+          {{heure}} ERR Cannot load pipeline definition from file error="open masking.yml: no such file or directory" config=masking.yml
+
+  - name: sans masque, les lignes sont recopiées
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking: []
+      stdin: |
+        {"name":"Toto","age":38}
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Toto","age":38}
+      stderr: ""
+
+  - name: une entrée vide donne une sortie vide
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking: []
+    then:
+      exit: 0
+      stdout: ""
+      stderr: ""
+
+  - name: --config choisit un autre fichier que masking.yml
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking:
+            - selector: { jsonpath: name }
+              mask: { constant: Benjamin }
+        autre.yml: |
+          version: "1"
+          masking:
+            - selector: { jsonpath: name }
+              mask: { constant: Dorothy }
+      stdin: |
+        {"name":"Toto"}
+    when: [--config, autre.yml]
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Dorothy"}
+      stderr: ""
+
+  - name: --mask définit les masques sans fichier de configuration
+    given:
+      stdin: |
+        {"value1":""}
+    when: [--mask, "value1={constant: a}", --mask, "value2=[{add: b}, {template: '{{.value2}}{{.value1}}'}]"]
+    then:
+      exit: 0
+      stdout: |
+        {"value1":"a","value2":"ba"}
+      stderr: ""
+
+  - name: --empty-input et --repeat génèrent des lignes sans entrée
+    when: [--empty-input, --repeat, "3", --mask, "name={add: Dorothy}"]
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Dorothy"}
+        {"name":"Dorothy"}
+        {"name":"Dorothy"}
+      stderr: ""

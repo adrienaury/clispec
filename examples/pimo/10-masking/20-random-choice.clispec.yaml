@@ -4,6 +4,7 @@ description: |
   Le premier test spécifie les propriétés (modèle et variables) : il se lit
   avant toute implémentation. Le second fige des vecteurs de référence,
   utiles seulement si la reproductibilité entre versions fait partie du contrat.
+  Sans graine, le tirage change à chaque exécution : c'est voulu, et déclaré.
 
 tests:
   - name: avec graine, chaque valeur vient de la liste et la même entrée donne la même sortie
@@ -55,7 +56,69 @@ tests:
         {"name":"Mickael"}
         {"name":"Mathieu"}
 
-  - name: une option inconnue est refusée
-    when: [-unknown]
+  - name: --seed remplace la graine du fichier
+    given:
+      files:
+        masking.yml: *conf
+      stdin: |
+        {"name":1}
+    when: [--seed, "2"]
     then:
-      exit: 1
+      exit: 0
+      stderr: ""
+      vars:
+        nom: *prenom
+      stdout: { template: "{\"name\":\"{{nom}}\"}\n" }
+
+  - name: sans graine, la valeur vient de la liste mais change d'une exécution à l'autre
+    given: &sans_graine
+      uncontrolled:
+        random: "sans graine, l'imprévisibilité du masquage est voulue"
+      stdin: |
+        {"name":"Toto"}
+    when: [--mask, "name={randomChoice: [Mickael, Mathieu, Marcel]}"]
+    then:
+      exit: 0
+      stderr: ""
+      vars:
+        nom: { regex: "Mickael|Mathieu|Marcel", varies: random }
+      stdout: { template: "{\"name\":\"{{nom}}\"}\n" }
+
+  - name: randomInt tire un entier entre ses bornes, à chaque répétition
+    given: *sans_graine
+    when: [--repeat, "10", --mask, "name={randomInt: {min: 25, max: 35}}"]
+    then:
+      exit: 0
+      stderr: ""
+      vars:
+        lignes: { regex: '(\{"name":(2[5-9]|3[0-5])\}\n){10}', varies: random }
+      stdout: { template: "{{lignes}}" }
+
+  - name: regex génère un texte qui respecte l'expression
+    given: *sans_graine
+    when: [--mask, "name={regex: '[A-Z]oto([a-z]){3}'}"]
+    then:
+      exit: 0
+      stderr: ""
+      vars:
+        nom: { regex: "[A-Z]oto[a-z]{3}", varies: random }
+      stdout: { template: "{\"name\":\"{{nom}}\"}\n" }
+
+  - name: hash donne toujours la même valeur pour la même entrée, sans graine
+    given:
+      stdin: |
+        {"name":"Toto"}
+        {"name":"Titi"}
+        {"name":"Toto"}
+    when: [--mask, "name={hash: [Mickael, Mathieu, Marcel]}"]
+    then:
+      exit: 0
+      stderr: ""
+      vars:
+        toto: *prenom
+        titi: *prenom
+      stdout:
+        template: |
+          {"name":"{{toto}}"}
+          {"name":"{{titi}}"}
+          {"name":"{{toto}}"}
