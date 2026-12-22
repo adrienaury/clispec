@@ -5,7 +5,7 @@ context:
 expected_outcome: |
   Un rapport de relecture, sans modification de la spec, qui signale que la
   spec est invalide (when écrit en ligne de commande, exit en texte), relève
-  les ambiguïtés (contains là où la sortie est prévisible, code retour et
+  les ambiguïtés (domaine trop large là où la sortie est prévisible, code retour et
   stdout absents du cas d'erreur, stderr non vérifié en cas de succès), les
   oublis (option inconnue, entrée vide, -w, -c, --help) et les problèmes
   d'organisation (nom de test non descriptif, pas de 00-basics, pas de

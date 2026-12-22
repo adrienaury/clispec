@@ -6,12 +6,16 @@ tests:
     when: wcl -l
     then:
       exit: "0"
-      stdout: { contains: "2" }
+      vars:
+        sortie: { regex: '(?s).*2.*' }
+      stdout: { template: "{{sortie}}" }
 
   - name: fichier absent
     when: [absent.txt]
     then:
-      stderr: { contains: introuvable }
+      vars:
+        message: { regex: '(?s).*introuvable.*' }
+      stderr: { template: "{{message}}" }
 
   - name: compte un fichier
     given:

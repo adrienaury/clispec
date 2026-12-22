@@ -2,8 +2,7 @@ name: Frontières non contrôlées
 description: |
   given.uncontrolled déclare, avec une raison, une frontière que le test ne
   contrôle pas (random, clock). Une variable qui dépend d'elle la cite avec
-  varies. Une sortie vérifiée par contains doit toujours être stable : elle n'a pas de
-  variable pour citer une frontière. Ces dérogations sont comptées dans le rapport, et --strict les refuse.
+  varies. Ces dérogations sont comptées dans le rapport, et --strict les refuse.
 tests:
   - name: une variable peut dépendre d'une ou de plusieurs frontières déclarées
     given:
@@ -89,13 +88,10 @@ tests:
     then:
       exit: 1
       stdout: ""
-      vars:
-        message: { regex: ".*'host'.*" }
-      stderr:
-        template: |
-          ✗ a.clispec.yaml
-              /tests/0/given/uncontrolled : {{message}}
-          1 fichier(s) invalide(s) sur 1
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/given/uncontrolled : Additional properties are not allowed ('host' was unexpected)
+        1 fichier(s) invalide(s) sur 1
 
   - name: la raison est obligatoire
     given:
@@ -109,7 +105,10 @@ tests:
     then:
       exit: 1
       stdout: ""
-      stderr: { contains: "/tests/0/given/uncontrolled/random : " }
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/given/uncontrolled/random : " " does not match "\S"
+        1 fichier(s) invalide(s) sur 1
 
   - name: "varies: true ne dit pas de quelle frontière la valeur dépend"
     given:
@@ -126,7 +125,10 @@ tests:
     then:
       exit: 1
       stdout: ""
-      stderr: { contains: "/tests/0/then/vars/id/varies : " }
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/vars/id/varies : true is not of types "string", "array"
+        1 fichier(s) invalide(s) sur 1
 
   - name: --strict refuse les dérogations, sans exécuter de test
     given:
@@ -176,68 +178,16 @@ tests:
     then:
       exit: 2
       stdout: ""
-      stderr: { contains: "--strict" }
-
-  - name: une sortie vérifiée par contains doit être stable, même avec une frontière déclarée
-    given:
-      uncontrolled: { random: le rapport cite les valeurs tirées par cli-factice }
-      files:
-        a.clispec.yaml: |
-          name: a
-          tests:
-            - name: stdout
-              given: { uncontrolled: { random: identifiant libre } }
-              when: [--stdout, "id=", --random, --write-random, id.txt]
-              then:
-                vars:
-                  id: { regex: "[0-9-]+", varies: random }
-                stdout: { contains: "id=" }
-                files:
-                  id.txt: { template: "{{id}}" }
-            - name: fichier
-              when: [--write-random, id.txt]
-              then:
-                files:
-                  id.txt: { contains: "-" }
-            - name: non vérifiée
-              when: [--random]
-              then:
-                exit: 0
-    when: [run, --cli, __CLI_FACTICE__]
-    then:
-      exit: 1
       vars:
-        a: &id { regex: "[0-9-]+", varies: random, distinct: true }
-        b: *id
-        c: *id
-        d: *id
-      stdout:
+        clispec: { regex: 'clispec(\.exe)?' }
+      stderr:
         template: |
-          a.clispec.yaml — a
-            ✗ stdout
-                $ cli-factice --stdout 'id=' --random --write-random id.txt
-                stdout : la sortie change d'une exécution à l'autre
-                --- exécution 1
-                +++ exécution 2
-                @@ -1 +1 @@
-                -id={{a}}
-                +id={{b}}
-                contrôle la frontière dont cette sortie dépend, ou remplace contains par un template dont une variable la cite (varies)
-            ✗ fichier
-                $ cli-factice --write-random id.txt
-                fichier id.txt : la sortie change d'une exécution à l'autre
-                --- exécution 1
-                +++ exécution 2
-                @@ -1 +1 @@
-                -{{c}}
-                \ No newline at end of file
-                +{{d}}
-                \ No newline at end of file
-                contrôle la frontière dont cette sortie dépend, ou remplace contains par un template dont une variable la cite (varies)
-            ✓ non vérifiée
+          error: the following required arguments were not provided:
+            --strict
 
-          1 réussi(s), 2 échoué(s), 0 à remplir, sur 3
-          Dérogations : 1 (random : 1)
+          Usage: {{clispec}} validate --strict --allow <FRONTIÈRE> [PATHS]...
+
+          For more information, try '--help'.
 
   - name: le répertoire du test, tiré au hasard par clispec, ne compte pas comme un changement
     given:
@@ -245,10 +195,6 @@ tests:
         a.clispec.yaml: |
           name: a
           tests:
-            - name: contains
-              when: [--cwd]
-              then:
-                stdout: { contains: "tmp" }
             - name: variable
               when: [--cwd]
               then:
@@ -260,10 +206,9 @@ tests:
       exit: 0
       stdout: |
         a.clispec.yaml — a
-          ✓ contains
           ✓ variable
 
-        2 réussi(s), 0 échoué(s), 0 à remplir, sur 2
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
 
   - name: le résumé Markdown compte les dérogations
     given:

@@ -15,6 +15,11 @@ const REGEX_REMOVED: &str = "regex n'est pas un attendu : nomme la partie variab
     et écris la sortie avec template, par exemple \
     vars: { version: { regex: '[0-9.]+' } } et stdout: { template: \"outil {{version}}\\n\" }";
 
+/// Message pour un `contains` en position d'attendu.
+const CONTAINS_REMOVED: &str = "contains n'est pas un attendu : si cette sortie fait partie du \
+    contrat, écris-la en entier (texte exact, ou template dont chaque partie libre est une \
+    variable) ; sinon, retire-la de then";
+
 /// Un fichier de spec chargé et validé.
 #[derive(Debug, Deserialize)]
 pub struct Spec {
@@ -95,8 +100,6 @@ pub struct Then {
 pub enum Text {
     /// Égalité exacte.
     Exact(String),
-    /// La sortie contient ce texte.
-    Contains { contains: String },
     /// Identique au modèle, aux variables `{{nom}}` près.
     Template { template: String },
 }
@@ -119,15 +122,6 @@ impl Test {
     /// Le test a-t-il une variable dont la valeur doit être stable d'une exécution à l'autre ?
     pub fn has_stable_vars(&self) -> bool {
         self.then.vars.values().any(|var| var.varies.is_empty())
-    }
-
-    /// Le test vérifie-t-il une sortie par `contains` ? Elle doit alors être stable
-    /// en entier : `contains` ne peut pas citer la frontière dont le reste dépend.
-    pub fn has_contains(&self) -> bool {
-        let texts = self.then.texts();
-        texts
-            .iter()
-            .any(|(_, text)| matches!(text, Text::Contains { .. }))
     }
 }
 
@@ -192,8 +186,8 @@ pub fn parse(text: &str) -> Result<Spec, Vec<String>> {
         .iter_errors(&value)
         .map(|e| {
             let at = e.instance_path().to_string();
-            if is_regex_expectation(&at, e.instance()) {
-                return format!("{at} : {REGEX_REMOVED}");
+            if let Some(message) = removed_expectation(&at, e.instance()) {
+                return format!("{at} : {message}");
             }
             let at = if at.is_empty() { "/".to_owned() } else { at };
             format!("{at} : {e}")
@@ -279,12 +273,19 @@ fn check(spec: &Spec) -> Vec<String> {
     errors
 }
 
-/// `regex` a été un attendu jusqu'à la 0.2 : l'erreur montre comment le remplacer.
-fn is_regex_expectation(at: &str, value: &Value) -> bool {
-    let Some((_, expected)) = at.split_once("/then/") else {
-        return false;
-    };
-    !expected.starts_with("vars/") && value.get("regex").is_some()
+/// `regex` et `contains` ont été des attendus (jusqu'à la 0.2 et la 0.3) :
+/// l'erreur montre comment les remplacer.
+fn removed_expectation(at: &str, value: &Value) -> Option<&'static str> {
+    let (_, expected) = at.split_once("/then/")?;
+    if expected.starts_with("vars/") {
+        None
+    } else if value.get("regex").is_some() {
+        Some(REGEX_REMOVED)
+    } else if value.get("contains").is_some() {
+        Some(CONTAINS_REMOVED)
+    } else {
+        None
+    }
 }
 
 /// Un chemin de fichier doit rester dans le répertoire du test.
@@ -336,11 +337,11 @@ mod tests {
     #[test]
     fn matchers() {
         let spec = parse(
-            "name: x\ntests:\n  - name: t\n    when: [a]\n    then:\n      stdout: { contains: b }\n      stderr: { template: c }\n",
+            "name: x\ntests:\n  - name: t\n    when: [a]\n    then:\n      stdout: b\n      stderr: { template: c }\n",
         )
         .unwrap();
         let then = &spec.tests[0].then;
-        assert!(matches!(then.stdout, Some(Some(Text::Contains { .. }))));
+        assert!(matches!(then.stdout, Some(Some(Text::Exact(_)))));
         assert!(matches!(then.stderr, Some(Some(Text::Template { .. }))));
     }
 
@@ -352,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn regex_expectation_and_paths_are_rejected() {
+    fn removed_expectations_and_paths_are_rejected() {
         let errors = parse(
             "name: x\ntests:\n  - name: t\n    when: [a]\n    given:\n      files:\n        ../x: a\n    then:\n      stdout: x\n",
         )
@@ -365,6 +366,14 @@ mod tests {
         assert_eq!(errors.len(), 2, "{errors:?}");
         for error in errors {
             assert!(error.contains("regex n'est pas un attendu"), "{error}");
+        }
+        let errors = parse(
+            "name: x\ntests:\n  - name: t\n    then:\n      stderr: { contains: a }\n      files:\n        f: { contains: a }\n",
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        for error in errors {
+            assert!(error.contains("contains n'est pas un attendu"), "{error}");
         }
     }
 

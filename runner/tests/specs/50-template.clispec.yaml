@@ -47,7 +47,11 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
-      stdout: { contains: "1 réussi(s)" }
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
 
   - name: un écart de forme est montré en diff, sans les lignes qui correspondent
     given:
@@ -67,22 +71,21 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout:
-        template: |
-          a.clispec.yaml — a
-            ✗ t
-                $ cli-factice --stdout {{commande}}
-                stdout : ne correspond pas au modèle
-                --- modèle
-                +++ obtenu
-                @@ -1,2 +1,2 @@
-                 Marcel
-                -fin
-                +autre
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --stdout 'Marcel
+        autre
+        '
+              stdout : ne correspond pas au modèle
+              --- modèle
+              +++ obtenu
+              @@ -1,2 +1,2 @@
+               Marcel
+              -fin
+              +autre
 
-          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
-      vars:
-        commande: { regex: "'Marcel\nautre\n'" }
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
   - name: une variable qui prend deux valeurs est signalée avec ses emplacements
     given:
@@ -101,8 +104,15 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout:
-        contains: "variables incohérentes : « toto » vaut « Marcel » (stdout, ligne 1), mais « Mathieu » (fichier cache.txt, ligne 1)"
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --stdout 'Marcel
+        ' --write cache.txt 'Toto=Mathieu
+        '
+              variables incohérentes : « toto » vaut « Marcel » (stdout, ligne 1), mais « Mathieu » (fichier cache.txt, ligne 1)
+
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
   - name: deux variables peuvent avoir la même valeur, sauf si elles sont distinct
     given:
@@ -161,7 +171,7 @@ tests:
           a.clispec.yaml — a
             ✗ t
                 $ cli-factice --stdout 'id=' --random
-                valeur instable : « id » vaut « {{a}} » à l'exécution 1, « {{b}} » à l'exécution 2 (contrôle la frontière dont elle dépend, ou déclare-la dans given.uncontrolled et cite-la avec varies)
+                valeur instable : « id » vaut « {{a}} » à l'exécution 1, « {{b}} » à l'exécution 2 (rends cette sortie déterministe ; si elle dépend de l'aléa ou de l'horloge, contrôle-les par une entrée, ou déclare-les dans given.uncontrolled et cite-les avec varies)
 
           0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
@@ -202,7 +212,12 @@ tests:
     when: [run, --cli, __CLI_FACTICE__, --runs, "5"]
     then:
       exit: 0
-      stdout: { contains: "1 réussi(s)" }
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        Dérogations : 1 (random : 1)
 
   - name: une variable non déclarée ou inutilisée rend la spec invalide
     given:
@@ -239,13 +254,10 @@ tests:
     when: [validate, a.clispec.yaml]
     then:
       exit: 1
-      vars:
-        message: { regex: ".*regex.*" }
-      stderr:
-        template: |
-          ✗ a.clispec.yaml
-              /tests/0/then/vars/p : {{message}}
-          1 fichier(s) invalide(s) sur 1
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/vars/p : "regex" is a required property
+        1 fichier(s) invalide(s) sur 1
 
   - name: fill ne touche pas aux modèles
     given:

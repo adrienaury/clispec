@@ -21,7 +21,7 @@ tests:
     when: [--help]
     then:
       exit: 0
-      stdout: { contains: "Usage: wcl" }
+      stdout: "Usage: wcl [-l] [-w] [-c] [FICHIER]\n"
       stderr: ""
 
   - name: une option inconnue est refusée

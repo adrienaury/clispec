@@ -116,70 +116,11 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
     (verdict, bindings)
 }
 
-/// Sorties vérifiées par `contains` : emplacement → texte entier.
-///
-/// Ce que cet attendu ne vérifie pas peut changer d'une exécution à l'autre
-/// sans faire échouer le test : on compare donc ces sorties entre elles.
-pub fn contains_outputs(then: &Then, outcome: &Outcome) -> Vec<(String, String)> {
-    let mut outputs = Vec::new();
-    let mut push = |label: String, bytes: &[u8]| {
-        let text = String::from_utf8_lossy(bytes);
-        outputs.push((label, outcome.without_dir_name(&text)));
-    };
-    for (channel, expected, actual) in [
-        ("stdout", &then.stdout, &outcome.stdout),
-        ("stderr", &then.stderr, &outcome.stderr),
-    ] {
-        if matches!(expected, Some(Some(Text::Contains { .. }))) {
-            push(channel.to_owned(), actual);
-        }
-    }
-    for (name, expected) in &then.files {
-        if matches!(expected, Some(Text::Contains { .. }))
-            && let Some(FileState::Content(content)) = outcome.files.get(name)
-        {
-            push(format!("fichier {name}"), content);
-        }
-    }
-    outputs
-}
-
-/// Première sortie qui diffère entre deux exécutions, avec son diff.
-pub fn unstable_output(
-    first_run: u32,
-    first: &[(String, String)],
-    run: u32,
-    outputs: &[(String, String)],
-) -> Option<String> {
-    first
-        .iter()
-        .zip(outputs)
-        .find(|((_, a), (_, b))| a != b)
-        .map(|((label, a), (_, b))| {
-            format!(
-                "{label} : {}\ncontrôle la frontière dont cette sortie dépend, ou remplace \
-                 contains par un template dont une variable la cite (varies)",
-                diff_with(
-                    "la sortie change d'une exécution à l'autre",
-                    &format!("exécution {first_run}"),
-                    a,
-                    &format!("exécution {run}"),
-                    b
-                )
-            )
-        })
-}
-
 /// `None` si le texte correspond, sinon l'explication de l'écart.
 pub fn compare(expected: &Text, actual: &str) -> Option<String> {
     match expected {
         Text::Exact(expected) if expected == actual => None,
         Text::Exact(expected) => Some(diff(expected, actual)),
-        Text::Contains { contains } if actual.contains(contains.as_str()) => None,
-        Text::Contains { contains } => Some(format!(
-            "devrait contenir « {contains} »\n{}",
-            quote(actual)
-        )),
         Text::Template { .. } => Some("modèle comparé hors de son test".into()),
     }
 }
@@ -204,18 +145,6 @@ fn diff_with(title: &str, old_label: &str, old: &str, new_label: &str, new: &str
     format!("{title}\n{}", body.trim_end())
 }
 
-fn quote(actual: &str) -> String {
-    if actual.is_empty() {
-        return "  (sortie vide)".into();
-    }
-    let mut out = String::from("  obtenu :");
-    for line in actual.lines() {
-        out.push_str("\n  | ");
-        out.push_str(line);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,15 +164,6 @@ mod tests {
         let message = compare(&exact("a\nb\n"), "a\nc\n").unwrap();
         assert!(message.contains("-b"), "{message}");
         assert!(message.contains("+c"), "{message}");
-    }
-
-    #[test]
-    fn contains() {
-        let contains = Text::Contains {
-            contains: "missing".into(),
-        };
-        assert!(compare(&contains, "file missing.txt").is_none());
-        assert!(compare(&contains, "ok").is_some());
     }
 
     fn outcome(code: i32, stdout: &str) -> Outcome {

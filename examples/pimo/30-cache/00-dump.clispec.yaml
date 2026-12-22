@@ -1,36 +1,135 @@
 name: Cache de valeurs
 description: |
-  Export du cache de masquage dans un fichier : les valeurs du cache sont
-  celles écrites sur stdout. (Format du cache illustratif.)
+  Un cache associe chaque valeur d'entrée à sa valeur masquée. Il s'exporte, se
+  recharge, et peut garantir des valeurs uniques.
 tests:
-  - name: --dump-cache écrit le cache dans un fichier
+  - name: un cache donne la même valeur masquée à la même entrée
     given:
       files:
-        masking.yml: |
+        masking.yml: &conf |
+          version: "1"
+          masking:
+            - selector: { jsonpath: id }
+              mask: { incremental: { start: 5, increment: 2 } }
+              cache: id
+          caches:
+            id: {}
+      stdin: |
+        {"id":12}
+        {"id":3}
+        {"id":12}
+    then:
+      exit: 0
+      stdout: |
+        {"id":5}
+        {"id":7}
+        {"id":5}
+      stderr: ""
+
+  # Douze valeurs : avec deux ou trois, un ordre laissé au hasard serait souvent le bon.
+  - name: --dump-cache écrit le cache dans un fichier, dans l'ordre de première apparition
+    given:
+      files: { masking.yml: *conf }
+      stdin: |
+        {"id":12}
+        {"id":3}
+        {"id":25}
+        {"id":7}
+        {"id":1}
+        {"id":18}
+        {"id":30}
+        {"id":4}
+        {"id":9}
+        {"id":22}
+        {"id":15}
+        {"id":6}
+        {"id":12}
+    when: [--dump-cache, id=id.jsonl]
+    then:
+      exit: 0
+      stderr: ""
+      files:
+        id.jsonl: |
+          {"key":12,"value":5}
+          {"key":3,"value":7}
+          {"key":25,"value":9}
+          {"key":7,"value":11}
+          {"key":1,"value":13}
+          {"key":18,"value":15}
+          {"key":30,"value":17}
+          {"key":4,"value":19}
+          {"key":9,"value":21}
+          {"key":22,"value":23}
+          {"key":15,"value":25}
+          {"key":6,"value":27}
+
+  - name: --load-cache réutilise les valeurs d'un fichier
+    given:
+      files:
+        masking.yml: *conf
+        id.jsonl: |
+          {"key":12,"value":21}
+          {"key":3,"value":8}
+      stdin: |
+        {"id":12}
+        {"id":3}
+    when: [--load-cache, id=id.jsonl]
+    then:
+      exit: 0
+      stdout: |
+        {"id":21}
+        {"id":8}
+      stderr: ""
+
+  - name: un cache unique donne des valeurs toutes différentes
+    given:
+      files:
+        masking.yml: &unique |
           version: "1"
           seed: 1
           masking:
             - selector: { jsonpath: name }
-              mask:
-                randomChoice: [Mickael, Mathieu, Marcel]
+              mask: { randomChoice: [Mickael, Mathieu, Marcel] }
               cache: name
+          caches:
+            name: { unique: true }
       stdin: |
         {"name":"Toto"}
         {"name":"Titi"}
         {"name":"Toto"}
-    when: [--dump-cache, name=cache.jsonl]
+        {"name":"Tata"}
     then:
       exit: 0
+      stderr: ""
       vars:
-        toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
+        toto: &prenom { regex: "Mickael|Mathieu|Marcel", distinct: true }
         titi: *prenom
+        tata: *prenom
       stdout:
         template: |
           {"name":"{{toto}}"}
           {"name":"{{titi}}"}
           {"name":"{{toto}}"}
+          {"name":"{{tata}}"}
+
+  - name: un cache non déclaré est une erreur de configuration
+    given:
+      uncontrolled:
+        clock: PIMO horodate ses logs avec l'heure système, sans option pour la fixer
       files:
-        cache.jsonl:
-          template: |
-            {"key":"Titi","value":"{{titi}}"}
-            {"key":"Toto","value":"{{toto}}"}
+        masking.yml: |
+          version: "1"
+          masking:
+            - selector: { jsonpath: id }
+              mask: { incremental: { start: 5, increment: 2 } }
+              cache: id
+      stdin: |
+        {"id":12}
+    then:
+      exit: 1
+      stdout: ""
+      vars:
+        heure: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
+      stderr:
+        template: |
+          {{heure}} ERR Cannot configure pipeline error="Cannot build pipeline: Cache 'id' not found for 'id'" config=masking.yml context=stdin input-line=0

@@ -16,7 +16,10 @@ ces erreurs passent en premier dans le rapport.
 ## 2. Ce qu'il faut chercher
 
 **Ambiguïtés** (un même texte de spec admet plusieurs implémentations) :
-- `contains`, ou un `template` au domaine trop large, là où la sortie complète est prévisible ;
+- `template` au domaine trop large (`.+`), ou variable qui couvre un texte fixe,
+  là où la sortie est prévisible ;
+- frontière déclarée (`uncontrolled`) pour cacher un défaut du CLI, comme un ordre
+  de lignes instable : la spec doit exiger un ordre ;
 - canal absent de `then` alors qu'il compte : un succès sans `stderr: ""`, une
   erreur sans `stdout: ""` ;
 - fichier écrit par le CLI mais non vérifié, ou fichier qui ne devrait pas
@@ -61,7 +64,7 @@ messages d'erreur).
 Une ambiguïté convainc mieux par l'exemple. Quand c'est possible, écris une
 implémentation volontairement fausse mais qui passe la spec (un petit script
 dans un dossier à part, jamais dans la spec), et montre-la : « un `wcl` qui
-affiche `lignes: 20` passe le test, parce que `contains: "2"` l'accepte ». Après
+affiche `lignes: 20` passe le test, parce que le domaine `.*` l'accepte ». Après
 correction, la même implémentation doit échouer.
 
 Le script lancé par `--cli` doit être exécutable et ne pas dépendre de `PATH` :

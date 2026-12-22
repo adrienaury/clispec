@@ -45,7 +45,10 @@ le CLI sera implémenté.
   de l'hôte, pas même `PATH` (sauf `SystemRoot` sous Windows, transmis d'office).
 - **Valeurs exactes** : écris la sortie attendue entière. Si une
   partie varie vraiment, écris un `template` (section 5), et demande-toi d'abord
-  si elle devrait varier. Réserve `contains` aux textes qu'il ne faut pas figer.
+  si elle devrait varier. Un `--help` ou un
+  message s'écrit aussi en entier, ou n'est pas vérifié.
+- **Décris ce que le CLI doit faire**, pas ce qu'il fait : si son ordre de
+  sortie est instable, exige un ordre et laisse le test échouer.
 - **Exiger aussi ce qui doit être vide** : `stderr: ""` en cas de succès,
   `stdout: ""` en cas d'erreur, sinon ces canaux ne sont pas vérifiés.
 - **Code retour exact** : `exit: 2`, pas « non nul ». Choisis une convention
@@ -77,6 +80,8 @@ l'identique, c'est recopier une implémentation, pas la spécifier. Écris
 d'abord ses **propriétés** avec un `template` et ses `vars` (voir
 [dsl.md](dsl.md#modèles-et-variables)) :
 
+- une variable **ne couvre que ce qui est libre** (l'heure, la durée, la valeur
+  tirée) ; tout le reste s'écrit dans le modèle, même une longue ligne de log ;
 - un **domaine** précis pour chaque variable (la liste des valeurs possibles,
   le format d'un UUID…) : c'est ce qui guide l'implémenteur ;
 - la **même variable** partout où la même valeur doit réapparaître, y compris

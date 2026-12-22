@@ -1,0 +1,119 @@
+name: Masques sur les champs
+description: Masques déterministes qui ajoutent, retirent, copient ou calculent un champ.
+tests:
+  - name: add ajoute un champ absent
+    given:
+      stdin: |
+        {"name":"Toto"}
+    when: [--mask, "newfield={add: newvalue}"]
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Toto","newfield":"newvalue"}
+      stderr: ""
+
+  - name: remove retire le champ
+    given:
+      stdin: |
+        {"surname":"Toto","name":"Benjamin"}
+    when: [--mask, "surname={remove: true}"]
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Benjamin"}
+      stderr: ""
+
+  - name: replacement copie un autre champ, même imbriqué
+    given:
+      stdin: |
+        {"fk":{"name":"Toto","name2":"Benjamin"}}
+    when: [--mask, "fk.name={replacement: fk.name2}"]
+    then:
+      exit: 0
+      stdout: |
+        {"fk":{"name":"Benjamin","name2":"Benjamin"}}
+      stderr: ""
+
+  - name: template calcule une valeur, avec les fonctions de texte
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking:
+            - selector: { jsonpath: mail }
+              mask: { template: '{{.surname | NoAccent | lower}}.{{.name | NoAccent | lower}}@gmail.com' }
+      stdin: |
+        {"mail":"x@hotmail.fr","name":"Léa","surname":"Noël"}
+    then:
+      exit: 0
+      stdout: |
+        {"mail":"noel.lea@gmail.com","name":"Léa","surname":"Noël"}
+      stderr: ""
+
+  - name: incremental numérote les lignes
+    given:
+      stdin: |
+        {"name":"Toto","id":12}
+        {"name":"Dorothy","id":3}
+    when: [--mask, "id={incremental: {start: 5, increment: 2}}"]
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Toto","id":5}
+        {"name":"Dorothy","id":7}
+      stderr: ""
+
+  - name: duration décale une date
+    given:
+      stdin: |
+        {"date":"2020-01-01T00:00:00Z"}
+    when: [--mask, "date={duration: '-P2D'}"]
+    then:
+      exit: 0
+      stdout: |
+        {"date":"2019-12-30T00:00:00Z"}
+      stderr: ""
+
+  - name: dateParser change le format d'une date
+    given:
+      stdin: |
+        {"date":"2020-06-08"}
+    when: [--mask, "date={dateParser: {inputFormat: '2006-01-02', outputFormat: '01/02/06'}}"]
+    then:
+      exit: 0
+      stdout: |
+        {"date":"06/08/20"}
+      stderr: ""
+
+  - name: "preserve: null garde les valeurs nulles"
+    given:
+      files:
+        masking.yml: |
+          version: "1"
+          masking:
+            - selector: { jsonpath: name }
+              preserve: "null"
+              mask: { constant: masque }
+      stdin: |
+        {"name":"paul"}
+        {"name":""}
+        {"name":null}
+    then:
+      exit: 0
+      stdout: |
+        {"name":"masque"}
+        {"name":"masque"}
+        {"name":null}
+      stderr: ""
+
+  - name: command remplace la valeur par la sortie d'un programme, cherché dans PATH
+    given:
+      env: { PATH: /usr/bin:/bin }
+      stdin: |
+        {"name":"Toto"}
+    when: [--mask, "name={command: echo Dorothy}"]
+    then:
+      exit: 0
+      stdout: |
+        {"name":"Dorothy"}
+      stderr: ""

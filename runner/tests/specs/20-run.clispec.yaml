@@ -66,28 +66,13 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 1
-      stdout: { contains: "exit : attendu 0, obtenu 3" }
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --exit 3
+              exit : attendu 0, obtenu 3
 
-  - name: contains vérifie une partie de la sortie
-    given:
-      files:
-        a.clispec.yaml: |
-          name: a
-          tests:
-            - name: t
-              when: [--stderr, "erreur : fichier manquant\n", --exit, "2"]
-              then:
-                exit: 2
-                stdout: ""
-                stderr: { contains: manquant }
-            - name: u
-              when: [--stderr, "erreur : fichier manquant\n"]
-              then:
-                stderr: { contains: "erreur : " }
-    when: [run, --cli, __CLI_FACTICE__]
-    then:
-      exit: 0
-      stdout: { contains: "2 réussi(s), 0 échoué(s)" }
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
   - name: l'entrée standard est transmise
     given:
@@ -104,7 +89,11 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
-      stdout: { contains: "1 réussi(s)" }
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
 
   # SystemRoot est déclaré pour que la sortie soit la même partout : sous
   # Windows, c'est la seule variable de l'hôte transmise d'office, et une
@@ -126,7 +115,11 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
-      stdout: { contains: "1 réussi(s)" }
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
 
   - name: fichiers donnés, écrits et absents
     given:
@@ -147,7 +140,11 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0
-      stdout: { contains: "1 réussi(s)" }
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
 
   - name: un fichier écrit alors qu'il ne devrait pas exister
     given:
@@ -184,7 +181,13 @@ tests:
     when: [run, --cli, __CLI_FACTICE__, --timeout, "1"]
     then:
       exit: 1
-      stdout: { contains: "délai dépassé (1 s), processus arrêté" }
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --sleep 5
+              délai dépassé (1 s), processus arrêté
+
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 
   - name: une spec invalide empêche toute exécution
     given:
@@ -194,7 +197,10 @@ tests:
     then:
       exit: 2
       stdout: ""
-      stderr: { contains: "aucun test exécuté" }
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests : [] has less than 1 item
+        1 fichier(s) invalide(s) : aucun test exécuté
 
   - name: un nom seul est cherché dans le PATH
     given:
@@ -224,7 +230,17 @@ tests:
     when: [run]
     then:
       exit: 2
-      stderr: { contains: "--cli" }
+      stdout: ""
+      vars:
+        clispec: { regex: 'clispec(\.exe)?' }
+      stderr:
+        template: |
+          error: the following required arguments were not provided:
+            --cli <CLI>
+
+          Usage: {{clispec}} run --cli <CLI> [PATHS]...
+
+          For more information, try '--help'.
 
   - name: l'ancienne forme de when est refusée
     given:
@@ -237,7 +253,10 @@ tests:
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 2
-      stderr: { contains: "/tests/0/when" }
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/when : "sh -c 'echo ok'" is not of type "array"
+        1 fichier(s) invalide(s) : aucun test exécuté
 
   - name: --runs relance chaque test et signale un test instable
     given:
@@ -298,7 +317,10 @@ tests:
     when: [run, --cli, __CLI_FACTICE__, --runs, "0"]
     then:
       exit: 2
-      stderr: { contains: "--runs" }
+      stderr: |
+        error: invalid value '0' for '--runs <N>': 0 is not in 1..=4294967295
+
+        For more information, try '--help'.
 
   - name: --junit écrit un rapport JUnit XML
     given:
@@ -350,7 +372,9 @@ tests:
     when: [run, --cli, __CLI_FACTICE__, --junit, dossier-absent/rapport.xml]
     then:
       exit: 2
-      stderr: { contains: "erreur : --junit dossier-absent/rapport.xml : " }
+      vars:
+        cause: { regex: '.+' }
+      stderr: { template: "erreur : --junit dossier-absent/rapport.xml : {{cause}}\n" }
 
   - name: --summary ajoute un résumé Markdown à la fin du fichier
     given:
