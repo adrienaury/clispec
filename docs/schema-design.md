@@ -129,6 +129,10 @@ rien ajouter au DSL :
   10 fois pour détecter les tests instables ;
 - `clispec next spec/ --cli target/debug/pimo` affiche uniquement le premier
   test en échec, avec son diff : c'est la prochaine chose à implémenter.
+  `--trace` y ajoute le détail de l'exécution.
+
+Le contexte affiché sur un échec ne change ni le verdict, ni ce que reçoit le
+CLI : ce qui n'est pas dans `then` reste non vérifié.
 
 ## Valeurs que la spec ne peut pas écrire : modèles et variables
 

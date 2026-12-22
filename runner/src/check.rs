@@ -2,6 +2,7 @@
 
 use similar::TextDiff;
 
+use crate::context::clip_diff;
 use crate::exec::{FileState, Outcome};
 use crate::spec::{Text, Then};
 use crate::template::{self, Bindings, Mismatch};
@@ -19,6 +20,12 @@ pub enum Verdict {
 
 /// Compare une exécution aux attendus ; renvoie aussi la valeur des variables des modèles.
 pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
+    // Un CLI arrêté en route n'a rien fini : comparer ses sorties égarerait.
+    if let Some(timeout) = outcome.timeout {
+        let failure = format!("délai dépassé ({} s), processus arrêté", timeout.as_secs());
+        return (Verdict::Fail(vec![failure]), Bindings::new());
+    }
+
     let mut failures = Vec::new();
     let mut pending = Vec::new();
     // Les modèles sont comparés ensemble, à la fin : leurs variables sont communes.
@@ -136,13 +143,16 @@ fn diff(expected: &str, actual: &str) -> String {
 }
 
 fn diff_with(title: &str, old_label: &str, old: &str, new_label: &str, new: &str) -> String {
+    if new.contains('\0') {
+        return format!("{title} (contenu binaire, diff non affiché)");
+    }
     let diff = TextDiff::from_lines(old, new);
     let body = diff
         .unified_diff()
         .context_radius(3)
         .header(old_label, new_label)
         .to_string();
-    format!("{title}\n{}", body.trim_end())
+    format!("{title}\n{}", clip_diff(body.trim_end()))
 }
 
 #[cfg(test)]
@@ -166,6 +176,14 @@ mod tests {
         assert!(message.contains("+c"), "{message}");
     }
 
+    #[test]
+    fn binary_content_is_not_shown() {
+        assert_eq!(
+            compare(&exact("a\n"), "a\0b").unwrap(),
+            "différent de l'attendu (contenu binaire, diff non affiché)"
+        );
+    }
+
     fn outcome(code: i32, stdout: &str) -> Outcome {
         Outcome {
             code: Some(code),
@@ -173,6 +191,8 @@ mod tests {
             stderr: Vec::new(),
             files: Default::default(),
             dir_name: String::new(),
+            timeout: None,
+            listing: Vec::new(),
         }
     }
 

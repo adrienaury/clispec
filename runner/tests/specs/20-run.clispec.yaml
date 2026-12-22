@@ -50,6 +50,8 @@ tests:
               @@ -1 +1 @@
               -autre
               +bonjour
+              stderr (non vérifié) :
+                | un mot
 
         0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
 

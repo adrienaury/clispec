@@ -15,6 +15,8 @@ pub struct Case {
     pub command: String,
     pub seconds: f64,
     pub verdict: Verdict,
+    /// Contexte d'un échec : extrait des sorties non vérifiées.
+    pub context: Vec<String>,
 }
 
 /// Une spec exécutée.
@@ -89,7 +91,7 @@ fn render(suites: &[Suite]) -> String {
                         out,
                         "      <failure message=\"{}\">{}</failure>",
                         escape(message),
-                        escape(&failures.join("\n"))
+                        escape(&[failures.as_slice(), &case.context].concat().join("\n"))
                     );
                     let _ = writeln!(out, "    </testcase>");
                 }
@@ -135,12 +137,14 @@ mod tests {
                     command: "outil".into(),
                     seconds: 0.01,
                     verdict: Verdict::Pass,
+                    context: Vec::new(),
                 },
                 Case {
                     name: "à remplir".into(),
                     command: "outil".into(),
                     seconds: 0.02,
                     verdict: Verdict::Pending(vec!["stdout".into()]),
+                    context: Vec::new(),
                 },
                 Case {
                     name: "échoue & \"cite\"".into(),
@@ -150,6 +154,7 @@ mod tests {
                         "exit : attendu 0, obtenu 1".into(),
                         "stdout : contrôle \u{1b}".into(),
                     ]),
+                    context: vec!["stderr (non vérifié) :".into(), "  | cause".into()],
                 },
             ],
         }
@@ -175,7 +180,7 @@ mod tests {
             xml.contains(r#"name="échoue &amp; &quot;cite&quot;""#),
             "{xml}"
         );
-        assert!(xml.contains(r#"<failure message="exit : attendu 0, obtenu 1">exit : attendu 0, obtenu 1&#10;stdout : contrôle �</failure>"#), "{xml}");
+        assert!(xml.contains(r#"<failure message="exit : attendu 0, obtenu 1">exit : attendu 0, obtenu 1&#10;stdout : contrôle �&#10;stderr (non vérifié) :&#10;  | cause</failure>"#), "{xml}");
     }
 
     #[test]
