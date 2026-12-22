@@ -1,16 +1,18 @@
 # clispec
 
-Spécifier le comportement d'une application en ligne de commande avec un DSL
-simple, lisible par les humains comme par les agents de code.
+*[Version française](README.fr.md)*
 
-Un test, c'est un **état initial** (`stdin`, fichiers, environnement), les
-**arguments** passés au CLI testé et des **attendus** (code retour, `stdout`,
-`stderr`, fichiers).
+Specify the behavior of a command-line application with a simple DSL, readable
+by humans and coding agents alike.
+
+A test is an **initial state** (`stdin`, files, environment), the **arguments**
+passed to the CLI under test, and **expectations** (exit code, `stdout`,
+`stderr`, files).
 
 ```yaml
-name: wcl
+name: wc
 tests:
-  - name: compte les lignes lues sur stdin
+  - name: counts the lines read from stdin
     given:
       stdin: |
         a
@@ -22,71 +24,120 @@ tests:
         2
 ```
 
-## Vision
+## Quick start
 
-clispec spécifie le comportement observable d'**un seul CLI**. Ce n'est pas un
-outil de tests d'intégration : pour enchaîner plusieurs programmes, interroger
-un serveur ou une base de données, des outils comme
-[venom](https://github.com/ovh/venom) existent déjà.
-
-**Un test isole une exécution du CLI.** Toutes ses frontières sont bouchonnées
-dans `given` (arguments, stdin, fichiers, environnement), et seules ses sorties
-sont observées dans `then` (code retour, stdout, stderr, fichiers).
-
-Il en découle trois principes :
-
-- **Un test, une exécution.** Il n'y a pas d'étapes. Un enchaînement se teste
-  étape par étape : l'état que produit la première (un fichier de cache, par
-  exemple) est l'état initial de la seconde, déclaré dans son `given`.
-- **Un test ne lance que le CLI testé.** `when` ne contient que ses arguments :
-  ni nom de programme, ni shell, ni pipe, ni script. Le CLI est désigné au
-  lancement, avec `--cli`.
-- **La spec décrit ce qu'il faut construire.** Un humain ou un agent doit pouvoir
-  implémenter le CLI à partir de ses specs seules.
-
-Toute évolution de clispec passe ce test : **est-ce qu'elle décrit le
-comportement du CLI testé, lors d'une exécution ?**
-
-## Utilisation
+Download a binary (Linux x86_64 and aarch64, Windows x86_64) from the
+[GitHub releases](https://github.com/adrienaury/clispec/releases), or build it
+with Rust:
 
 ```sh
-clispec validate spec/                         # vérifie le format des fichiers
-clispec run spec/ --cli target/debug/wcl       # exécute tous les tests, dans l'ordre des chemins
-clispec next spec/ --cli target/debug/wcl      # affiche seulement le prochain test à faire passer
-clispec next spec/ --cli target/debug/wcl --trace   # le même, avec le détail de son exécution
-clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus laissés vides
-clispec run spec/ --cli target/debug/wcl --runs 10   # relance chaque test 10 fois
-clispec run spec/ --cli target/debug/wcl --junit rapport.xml   # rapport JUnit pour la CI
-clispec run spec/ --cli target/debug/wcl --summary resume.md   # résumé Markdown (ajouté au fichier)
+cargo install --git https://github.com/adrienaury/clispec --locked
 ```
 
-`--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
-seul, cherché dans le `PATH` de la session qui lance clispec (`wcl`). Chaque test
-le lance avec les arguments de son `when`, sans shell.
+Save the test above as `spec/wc.clispec.yaml`. On Linux, it runs against the
+real `wc`:
 
-Les fichiers `*.clispec.yaml` sont cherchés récursivement et exécutés dans
-l'ordre alphabétique de leurs chemins : un préfixe numérique (`00-`, `10-`…)
-fixe l'ordre d'implémentation. Chaque test s'exécute dans un répertoire
-temporaire vide, et **rien n'est hérité de l'environnement de l'hôte** : le CLI
-testé reçoit exactement les variables de `given.env`, pas même `PATH`. Si le CLI
-lance d'autres programmes par leur nom ou a besoin d'un répertoire temporaire,
-la spec déclare `PATH`, `TMPDIR`… dans `given.env` : ce sont des frontières
-comme les autres. Seule exception, sous Windows : `SystemRoot` est transmis avec
-sa valeur de l'hôte, sauf si `given.env` le déclare. Sans lui, beaucoup de
-programmes ne démarrent pas (Node) ou ne peuvent pas ouvrir de socket (Python).
+```console
+$ clispec run spec/ --cli wc
+spec/wc.clispec.yaml — wc
+  ✓ counts the lines read from stdin
 
-Quand une valeur ne peut pas s'écrire dans la spec (un tirage pseudo-aléatoire,
-un identifiant généré), on spécifie ses **propriétés** avec un modèle :
-`template` compare la sortie à l'identique, sauf ses variables `{{nom}}`,
-déclarées dans `then.vars` avec un domaine. Une variable a une seule valeur
-dans tout le test (stdout, stderr et fichiers), et cette valeur est stable
-d'une exécution à l'autre.
+1 passed, 0 failed, 0 to fill, 1 total
+```
+
+Expect `3` instead of `2`, and the failure shows the command and the diff:
+
+```console
+$ clispec run spec/ --cli wc
+spec/wc.clispec.yaml — wc
+  ✗ counts the lines read from stdin
+      $ wc -l
+      stdout: differs from expected
+      --- expected
+      +++ actual
+      @@ -1 +1 @@
+      -3
+      +2
+
+0 passed, 1 failed, 0 to fill, 1 total
+To see the first failure in detail: clispec next spec/wc.clispec.yaml --cli wc --trace
+```
+
+## Vision
+
+clispec specifies the observable behavior of **a single CLI**. It is not an
+integration testing tool: to chain several programs, or to query a server or a
+database, tools such as [venom](https://github.com/ovh/venom) already exist.
+
+**A test isolates one run of the CLI.** All its boundaries are stubbed in
+`given` (arguments, stdin, files, environment), and only its outputs are
+observed in `then` (exit code, stdout, stderr, files).
+
+Three principles follow:
+
+- **One test, one run.** There are no steps. A sequence is tested step by step:
+  the state produced by the first one (a cache file, for example) is the initial
+  state of the second, declared in its `given`.
+- **A test runs nothing but the CLI under test.** `when` contains only its
+  arguments: no program name, no shell, no pipe, no script. The CLI is chosen at
+  launch, with `--cli`.
+- **The spec describes what to build.** A human or an agent must be able to
+  implement the CLI from its specs alone.
+
+Every change to clispec must pass this test: **does it describe the behavior of
+the CLI under test, during one run?**
+
+## Usage
+
+```sh
+clispec validate spec/                         # check that the files are well-formed
+clispec run spec/ --cli target/debug/wcl       # run all tests, in path order
+clispec next spec/ --cli target/debug/wcl      # show only the next test to make pass
+clispec next spec/ --cli target/debug/wcl --trace   # same, with the details of its run
+clispec fill spec/ --cli target/debug/wcl      # write the outputs of expectations left empty
+clispec run spec/ --cli target/debug/wcl --runs 10   # run each test 10 times
+clispec run spec/ --cli target/debug/wcl --junit report.xml    # JUnit report for CI
+clispec run spec/ --cli target/debug/wcl --summary summary.md  # Markdown summary (appended to the file)
+```
+
+`--cli` is the CLI under test: a path (`target/debug/wcl`, `./wcl`) or a bare
+name, looked up in the `PATH` of the session that runs clispec (`wcl`). Each test
+runs it with the arguments of its `when`, without a shell.
+
+`*.clispec.yaml` files are searched recursively and run in alphabetical order of
+their paths: a numeric prefix (`00-`, `10-`…) sets the implementation order.
+
+| Exit code | `validate` | `run`, `next` | `fill` |
+|---|---|---|---|
+| 0 | valid files | all tests pass | everything is filled, or nothing to fill |
+| 1 | at least one invalid file | at least one test fails | at least one expectation refused |
+| 2 | usage error, no file found | same, or invalid file (no test was run) | same |
+
+### Isolation
+
+Each test runs in an empty temporary directory, and **nothing is inherited from
+the host environment**: the CLI under test receives exactly the variables in
+`given.env`, not even `PATH`. If the CLI runs other programs by name or needs a
+temporary directory, the spec declares `PATH`, `TMPDIR`… in `given.env`: they are
+boundaries like any other.
+
+The only exception is on Windows: `SystemRoot` is passed with its host value,
+unless `given.env` declares it. Without it, many programs do not start (Node) or
+cannot open a socket (Python).
+
+### Values the spec cannot write
+
+When a value cannot be written in the spec (a pseudo-random draw, a generated
+identifier), its **properties** are specified with a template: `template` compares
+the output exactly, except for its `{{name}}` variables, declared in `then.vars`
+with a domain. A variable has a single value throughout the test (stdout, stderr
+and files), and that value is stable from one run to the next.
 
 ```yaml
 then:
   vars:
-    toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
-    titi: *prenom
+    toto: &name { regex: "Mickael|Mathieu|Marcel" }
+    titi: *name
   stdout:
     template: |
       {"name":"{{toto}}"}
@@ -98,131 +149,133 @@ then:
         {"key":"Toto","value":"{{toto}}"}
 ```
 
-`run` et `next` exécutent au moins deux fois un test qui a une variable sans
-`varies`, pour vérifier cette stabilité. La conception complète, avec
-`distinct`, est dans [schema-design.md](docs/schema-design.md#valeurs-que-la-spec-ne-peut-pas-écrire--modèles-et-variables).
+`run` and `next` run a test at least twice when it has a variable without
+`varies`, to check this stability. The full design, including `distinct`, is in
+[schema-design.md](docs/schema-design.md#valeurs-que-la-spec-ne-peut-pas-écrire--modèles-et-variables)
+(in French).
 
-Certaines frontières ne doivent pas être contrôlées : offrir une graine à un
-générateur de jetons serait une faille. Elles se déclarent dans
-`given.uncontrolled`, avec une raison, et la variable qui en dépend les cite :
+### Uncontrolled boundaries
+
+Some boundaries must not be controlled: giving a token generator a seed would be
+a security flaw. They are declared in `given.uncontrolled`, with a reason, and
+the variable that depends on them references them:
 
 ```yaml
 given:
   uncontrolled:
-    random: "jeton de sécurité : une graine serait une faille"
+    random: "security token: a seed would be a flaw"
 when: [token, new]
 then:
   vars:
-    jeton: { regex: "[A-Za-z0-9_-]{43}", varies: random }
-  stdout: { template: "{{jeton}}\n" }
+    token: { regex: "[A-Za-z0-9_-]{43}", varies: random }
+  stdout: { template: "{{token}}\n" }
 ```
 
-Une frontière est ce qui vient de l'extérieur. Un ordre de lignes qui change
-parce que le CLI parcourt une table de hachage n'en est pas une : c'est un
-défaut du CLI, et la spec exige un ordre.
+A boundary is something that comes from outside. Lines whose order changes
+because the CLI iterates over a hash table are not one: that is a defect of the
+CLI, and the spec requires an order.
 
-Les frontières sont `random` et `clock`. Le rapport compte ces dérogations, et
-`--strict` (avec `run` ou `validate`) les refuse, sauf celles qu'admet
-`--allow random` ([conception](docs/schema-design.md#frontières-non-contrôlées)).
+The boundaries are `random` and `clock`. The report counts these exceptions, and
+`--strict` (with `run` or `validate`) refuses them, except those accepted with
+`--allow random`
+([design, in French](docs/schema-design.md#frontières-non-contrôlées)).
 
-`clispec fill` sert aux **vecteurs de référence** : les valeurs exactes d'un
-générateur à graine fixée, quand la reproductibilité entre versions fait partie
-du contrat. On les écrit dans un test séparé, à côté du test à modèle qui reste
-la spec du comportement. On laisse l'attendu vide (`stdout:`), `fill` exécute
-le test et écrit la sortie obtenue dans la spec, sans toucher au reste du
-fichier. Il refuse si la sortie change d'une exécution à l'autre (`--runs`, 2
-par défaut) ou si le test échoue déjà sur ses autres attendus.
+### Reference vectors
 
-`--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut,
-2 au moins pour un test à variables stables).
-Un test échoue si une seule exécution échoue, et le rapport l'indique
-(`unstable: failed 4 of 20 runs`). Un test instable révèle une
-spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
+`clispec fill` is meant for **reference vectors**: the exact values of a
+generator with a fixed seed, when reproducibility across versions is part of the
+contract. They go in a separate test, next to the template test that remains the
+spec of the behavior. Leave the expectation empty (`stdout:`): `fill` runs the
+test and writes the actual output into the spec, leaving the rest of the file
+untouched. It refuses if the output changes from one run to the next (`--runs`,
+2 by default) or if the test already fails on its other expectations.
 
-Un échec montre aussi les 10 dernières lignes des sorties que le test ne vérifie
-pas : c'est souvent là que se trouve la cause. `--trace`, avec `run` ou `next`,
-détaille l'exécution : environnement, code retour, sorties, et liste des fichiers
-du répertoire du test. Tout affichage est borné, car une sortie peut être énorme ;
-un fichier n'est montré que par son diff avec l'attendu.
+### Unstable tests
 
-| Code de sortie | `validate` | `run`, `next` | `fill` |
-|---|---|---|---|
-| 0 | fichiers valides | tous les tests passent | tout est rempli, ou rien à remplir |
-| 1 | au moins un fichier invalide | au moins un test échoue | au moins un attendu refusé |
-| 2 | erreur d'usage, aucun fichier trouvé | idem, ou fichier invalide (aucun test exécuté) | idem |
+With `run` and `next`, `--runs N` runs each test N times (1 by default, at least
+2 for a test with stable variables). A test fails if any run fails, and the
+report says so (`unstable: failed 4 of 20 runs`). An unstable test reveals an
+ambiguous spec or a non-deterministic CLI: either way, a decision is needed.
 
-Les binaires (Linux x86_64 et aarch64, Windows) sont publiés dans les
-[releases GitHub](https://github.com/adrienaury/clispec/releases).
+### Understanding a failure
 
-## Intégration continue
+A failure also shows the last 10 lines of the outputs the test does not check:
+the cause is often there. `--trace`, with `run` or `next`, details the run:
+environment, exit code, outputs, and the list of files in the test directory.
+Everything shown is bounded, because an output can be huge; a file is only shown
+through its diff with the expected content.
 
-`clispec run --junit rapport.xml` écrit aussi un rapport JUnit XML (une spec par
-`testsuite`, un test par `testcase`, les attendus à remplir en `skipped`), que
-GitLab ou Jenkins savent afficher.
+## Continuous integration
 
-`clispec run --summary resume.md` ajoute à la fin du fichier un résumé Markdown :
-un tableau par spec, puis chaque échec avec sa commande, son diff et l'extrait des sorties non vérifiées. Sur GitHub
-Actions, avec `--summary "$GITHUB_STEP_SUMMARY"`, il s'affiche sur la page du job.
+`clispec run --junit report.xml` also writes a JUnit XML report (one `testsuite`
+per spec, one `testcase` per test, expectations to fill as `skipped`), which
+GitLab and Jenkins can display.
 
-Sur GitHub Actions, l'action du dépôt télécharge le binaire de clispec, vérifie
-son empreinte et lance les specs :
+`clispec run --summary summary.md` appends a Markdown summary to the file: a
+table with one row per spec, then each failure with its command, its diff and an
+excerpt of the unchecked outputs. On GitHub Actions, with
+`--summary "$GITHUB_STEP_SUMMARY"`, it is displayed on the job page.
+
+On GitHub Actions, the action in this repository downloads the clispec binary,
+verifies its checksum and runs the specs:
 
 ```yaml
 - run: cargo build --release
-- uses: adrienaury/clispec@v0.2.1
+- uses: adrienaury/clispec@v0.4.0
   with:
-    cli: target/release/wcl     # CLI testé
-    specs: spec                 # fichiers ou dossiers de specs (défaut : spec)
-    junit: rapport-clispec.xml  # facultatif
-    runs: "3"                   # facultatif : détecte les tests instables
-    summary: "true"             # défaut : résumé sur la page du job
+    cli: target/release/wcl     # CLI under test
+    specs: spec                 # spec files or directories (default: spec)
+    junit: clispec-report.xml   # optional
+    runs: "3"                   # optional: detects unstable tests
+    summary: "true"             # default: summary on the job page
 ```
 
-L'action télécharge la version de clispec qui correspond à son tag
-(`@v0.2.1` → clispec v0.2.1), ou celle de l'entrée `version`. Elle fonctionne
-sur les runners Linux (x86_64, ARM64) et Windows (x86_64). Le job échoue si un
-test échoue.
+The action downloads the version of clispec that matches its tag (`@v0.4.0` →
+clispec v0.4.0), or the one given in the `version` input. It works on Linux
+(x86_64, ARM64) and Windows (x86_64) runners. The job fails if a test fails.
 
-## Skill pour agents de code
+## Skill for coding agents
 
-Le dépôt est aussi un plugin Claude Code. Sa skill `clispec` apprend aux agents
-à écrire une spec, à la relire et à implémenter un CLI en TDD à partir de ses
-specs (boucle `clispec next`), sans jamais modifier la spec pour faire passer un
-test.
+The repository is also a Claude Code plugin. Its `clispec` skill (written in
+French) teaches agents to write a spec, to review it, and to implement a CLI
+test-first from its specs (the `clispec next` loop), without ever changing the
+spec to make a test pass.
 
 ```
 /plugin install clispec --marketplace adrienaury/clispec
 ```
 
-Avec une version de Claude Code antérieure à 2.1.275 :
-`/plugin marketplace add adrienaury/clispec`, puis `/plugin install clispec@clispec`.
+With a version of Claude Code older than 2.1.275:
+`/plugin marketplace add adrienaury/clispec`, then `/plugin install clispec@clispec`.
 
-La skill est dans [skills/clispec/](skills/clispec/) : `SKILL.md`, et une
-référence par parcours (`references/`). Elle suit le format standard des skills
-(un `SKILL.md` avec son en-tête) et peut aussi servir à d'autres agents.
+The skill is in [skills/clispec/](skills/clispec/): `SKILL.md`, and one reference
+per workflow (`references/`). It follows the standard skill format (a `SKILL.md`
+with its front matter) and can also be used by other agents.
 
-## Contenu du dépôt
+## Repository contents
 
-| Dossier | Contenu |
+The documentation other than this README is in French.
+
+| Path | Contents |
 |---|---|
-| `docs/` | conception du DSL ([schema-design.md](docs/schema-design.md)) |
-| `schema/` | JSON Schema du format `*.clispec.yaml` |
-| `runner/` | runner en Rust, et ses propres specs (`runner/tests/specs/`) |
-| `skills/` | skill pour agents de code (plugin Claude Code, `.claude-plugin/`) |
-| `action.yml` | action GitHub (testée par le job `action` de la CI, avec `.github/action-test/`) |
-| `examples/` | specs d'exemple (PIMO) |
+| `docs/` | design of the DSL ([schema-design.md](docs/schema-design.md)) |
+| `schema/` | JSON Schema of the `*.clispec.yaml` format |
+| `runner/` | the runner, in Rust, and its own specs (`runner/tests/specs/`) |
+| `skills/` | skill for coding agents (Claude Code plugin, `.claude-plugin/`) |
+| `action.yml` | GitHub action (tested by the `action` CI job, with `.github/action-test/`) |
+| `examples/` | example specs (PIMO) |
 
-Les conventions de commit, de version et de release sont dans
-[CONTRIBUTING.md](CONTRIBUTING.md), la politique de sécurité dans
+Commit, versioning and release conventions are in
+[CONTRIBUTING.md](CONTRIBUTING.md), and the security policy is in
 [SECURITY.md](SECURITY.md).
 
-## Feuille de route
+## Roadmap
 
-1. DSL et JSON Schema
-2. Runner en Rust : `validate`, `run`, `next`, `fill`, `--runs`, modèles et variables, rapport JUnit, action GitHub
-3. Skill pour agents de code : écrire, relire, implémenter en TDD
-4. Éditeur web statique (GitHub Pages), persistance dans un dépôt GitHub via jeton
+1. DSL and JSON Schema
+2. Runner in Rust: `validate`, `run`, `next`, `fill`, `--runs`, templates and variables, JUnit report, GitHub action
+3. Skill for coding agents: write, review, implement test-first
+4. Static web editor (GitHub Pages), storing specs in a GitHub repository with a token
 
-## Licence
+## License
 
-Distribué sous licence MIT ou Apache-2.0, au choix.
+Licensed under either MIT or Apache-2.0, at your option.

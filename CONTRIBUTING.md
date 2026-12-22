@@ -39,12 +39,16 @@ et vérifie que les specs de `examples/` sont valides.
 Pour tester `run`, `next` et `fill`, ces specs lancent un `clispec run`
 imbriqué sur `cli-factice` (`runner/tests/cli-factice/`), un petit CLI de test
 piloté par ses arguments : `--stdout TEXTE`, `--exit CODE`, `--write CHEMIN
-TEXTE`, `--env`, `--random`, `--sleep`… Il est compilé avec le reste mais
-n'est ni empaqueté ni publié.
+TEXTE`, `--env`, `--random`, `--sleep`… C'est un `example` de cargo :
+`cargo test` le compile, mais `cargo install` ne l'installe pas. `cargo test
+--test specs` et `cargo test own_specs` ne le recompilent pas : place le filtre
+après `--`, comme ci-dessous.
 
 Tout ce que clispec affiche est en anglais (messages, aide, rapports,
-descriptions du JSON Schema et de l'action) ; la documentation et les
-commentaires du code sont en français.
+descriptions du JSON Schema et de l'action), comme le `README.md`. Le reste de
+la documentation et les commentaires du code sont en français. `README.fr.md`
+est la version française du README : un changement de l'un se fait aussi dans
+l'autre.
 
 Aucun `PATH` n'est transmis aux tests, et le chemin de `cli-factice` dépend de
 la machine : les specs écrivent `__CLI_FACTICE__`, que le harnais
@@ -52,8 +56,8 @@ la machine : les specs écrivent `__CLI_FACTICE__`, que le harnais
 Elles ne se lancent donc pas directement avec `clispec run`.
 
 ```sh
-cargo test --test specs                                   # specs de clispec et exemples
-CLISPEC_BIN=target/release/clispec cargo test --test specs   # avec un autre binaire
+cargo test -- own_specs                                      # specs de clispec seules
+CLISPEC_BIN=target/release/clispec cargo test -- own_specs   # avec un autre binaire
 ```
 
 ## Workflow de PR
