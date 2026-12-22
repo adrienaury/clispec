@@ -76,7 +76,9 @@ when: [--, -file-that-starts-with-a-dash]
 - **The time zone must not come from the machine.** A test that passes is run again
   with two other values of `TZ`, and fails if its result changes (`depends on the
   time zone of the host`). Make the CLI write UTC, or declare `TZ` in `given.env`
-  when it is an input. Recent versions only.
+  when it is an input of the behavior under test, never to save runs or to silence
+  the failure: a CLI that uses the local time by mistake would then pass. Recent
+  versions only.
 - The paths in `files` are relative and stay inside the test directory (no absolute
   path, no `..`).
 

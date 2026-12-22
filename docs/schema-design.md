@@ -394,6 +394,9 @@ nothing, so clispec changes what should not matter.
 2. **A test that declares `TZ` in `given.env` controls this boundary** and is not
    run again. It is the fix when the time zone is an input of the CLI. Otherwise,
    the CLI should write UTC, or an offset it does not take from the machine.
+   Declare `TZ` only when the time zone is an input of the behavior under test,
+   never to save runs or to silence the failure: a CLI that uses the local time by
+   mistake would then pass.
 3. **It is the only exception to "the CLI receives exactly `given.env`"**, and it
    is for detection only. The first runs respect the rule, and nothing of the host
    is let in. A CLI that prints its whole environment sees this `TZ`: its test must
