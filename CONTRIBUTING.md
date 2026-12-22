@@ -43,8 +43,10 @@ TEXTE`, `--env`, `--random`, `--sleep`… Il est compilé avec le reste mais
 n'est ni empaqueté ni publié.
 
 Tout ce que clispec affiche est en anglais (messages, aide, rapports,
-descriptions du JSON Schema et de l'action) ; la documentation et les
-commentaires du code sont en français.
+descriptions du JSON Schema et de l'action), comme le `README.md`. Le reste de
+la documentation et les commentaires du code sont en français. `README.fr.md`
+est la version française du README : un changement de l'un se fait aussi dans
+l'autre.
 
 Aucun `PATH` n'est transmis aux tests, et le chemin de `cli-factice` dépend de
 la machine : les specs écrivent `__CLI_FACTICE__`, que le harnais

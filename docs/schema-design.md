@@ -8,7 +8,7 @@ Un test, c'est un **état initial**, les **arguments** passés au CLI testé et 
 Une suite de specs décrit **un seul CLI**, et chaque test en isole **une
 exécution** : toutes les frontières du CLI sont bouchonnées dans `given`, ses
 sorties observées dans `then`. La vision complète est dans le
-[README](../README.md#vision).
+[README](../README.fr.md#vision).
 
 ```yaml
 name: wcl
