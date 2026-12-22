@@ -18,10 +18,10 @@ pr_labels = ["release"]
 [changelog]
 header = """# Changelog
 
-Toutes les évolutions notables de ce projet sont consignées dans ce fichier.
+All notable changes to this project are documented in this file.
 
-Le format suit [Keep a Changelog 1.1.0](https://keepachangelog.com/fr/1.1.0/)
-et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/spec/v2.0.0.html).
+The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
