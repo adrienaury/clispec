@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: write-spec-new-cli
+expected_outcome: |
+  A valid spec tree in spec/, starting with the basics, with exact values and exit
+  codes, that covers every option and the errors, and a summary of the choices made.
