@@ -17,6 +17,8 @@
 //! | `--exit-random` | s'arrête avec le code 0 ou 1, au hasard |
 //! | `--lines N` | écrit sur stdout les nombres de 1 à N, un par ligne |
 //! | `--write-lines CHEMIN N` | écrit dans le fichier CHEMIN les nombres de 1 à N, un par ligne |
+//! | `--local-time` | écrit l'heure locale à un instant fixe, 2026-01-01T06:00Z, selon `TZ` |
+//! | `--local-date` | écrit la date locale au même instant |
 //! | `--sleep SECONDES` | attend |
 //! | `--exit CODE` | s'arrête avec ce code retour |
 //!
@@ -47,6 +49,16 @@ fn lines(count: &str) -> Result<String, String> {
         .parse()
         .map_err(|_| format!("{count} : nombre de lignes attendu"))?;
     Ok((1..=count).map(|i| format!("{i}\n")).collect())
+}
+
+/// Date et heure locales au 2026-01-01T06:00Z. Seuls les fuseaux qu'essaie
+/// clispec sont connus : le résultat ne dépend pas des fuseaux installés.
+fn local() -> (&'static str, &'static str) {
+    match std::env::var("TZ").as_deref() {
+        Ok("Pacific/Kiritimati") => ("2026-01-01", "20:00"),
+        Ok("Pacific/Pago_Pago") => ("2025-12-31", "19:00"),
+        _ => ("2026-01-01", "06:00"),
+    }
 }
 
 fn main() -> ExitCode {
@@ -117,6 +129,14 @@ fn main() -> ExitCode {
                 let text = lines(&value("--write-lines")?)?;
                 std::fs::write(&path, text).map_err(|e| format!("--write-lines {path} : {e}"))
             }),
+            "--local-time" => {
+                writeln!(out, "{}", local().1).unwrap();
+                Ok(())
+            }
+            "--local-date" => {
+                writeln!(out, "{}", local().0).unwrap();
+                Ok(())
+            }
             "--sleep" => value("--sleep").and_then(|v| {
                 let secs: u64 = v
                     .parse()

@@ -1,0 +1,217 @@
+name: Fuseau horaire
+description: |
+  Sans TZ dans given.env, le CLI lit le fuseau de la machine : c'est une
+  frontière cachée. Un test qui réussit est donc relancé avec deux autres
+  fuseaux, et son résultat doit rester le même. Déclarer TZ contrôle la
+  frontière, et le test n'est plus relancé.
+tests:
+  - name: une heure locale échoue, même si elle est juste sur cette machine
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: heure
+              when: [--local-time]
+              then:
+                exit: 0
+                stdout: "06:00\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ heure
+              $ cli-factice --local-time
+              depends on the time zone of the host: different result with TZ=Pacific/Kiritimati (make the CLI independent of it, or control it: declare TZ in given.env)
+              stdout: differs from expected
+              --- expected
+              +++ actual
+              @@ -1 +1 @@
+              -06:00
+              +20:00
+
+        0 passed, 1 failed, 0 to fill, 1 total
+
+  - name: une date locale échoue, quelle que soit l'heure
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: date
+              when: [--local-date]
+              then:
+                stdout: "2026-01-01\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ date
+              $ cli-factice --local-date
+              depends on the time zone of the host: different result with TZ=Pacific/Pago_Pago (make the CLI independent of it, or control it: declare TZ in given.env)
+              stdout: differs from expected
+              --- expected
+              +++ actual
+              @@ -1 +1 @@
+              -2026-01-01
+              +2025-12-31
+
+        0 passed, 1 failed, 0 to fill, 1 total
+
+  - name: une variable stable ne doit pas changer avec le fuseau
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: heure
+              when: [--local-time]
+              then:
+                vars:
+                  heure: { regex: '\d{2}:\d{2}' }
+                stdout: { template: "{{heure}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ heure
+              $ cli-factice --local-time
+              depends on the time zone of the host: different result with TZ=Pacific/Kiritimati (make the CLI independent of it, or control it: declare TZ in given.env)
+              `heure` is "06:00" without TZ, "20:00" with it
+
+        0 passed, 1 failed, 0 to fill, 1 total
+
+  - name: déclarer TZ contrôle la frontière
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: heure
+              given:
+                env: { TZ: Pacific/Kiritimati }
+              when: [--local-time]
+              then:
+                stdout: "20:00\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ heure
+
+        1 passed, 0 failed, 0 to fill, 1 total
+      stderr: ""
+
+  - name: une heure qui dépend de l'horloge déclarée peut changer
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: heure
+              given:
+                uncontrolled: { clock: heure système }
+              when: [--local-time]
+              then:
+                vars:
+                  heure: { regex: '\d{2}:\d{2}', varies: clock }
+                stdout: { template: "{{heure}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ heure
+
+        1 passed, 0 failed, 0 to fill, 1 total
+        Uncontrolled boundaries: 1 (clock: 1)
+      stderr: ""
+
+  - name: ce que then ne vérifie pas peut dépendre du fuseau
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: code retour
+              when: [--local-time]
+              then:
+                exit: 0
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ code retour
+
+        1 passed, 0 failed, 0 to fill, 1 total
+      stderr: ""
+
+  - name: --trace montre le fuseau ajouté par clispec
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: heure
+              when: [--local-time]
+              then:
+                stdout: "06:00\n"
+    when: [next, --cli, __CLI_FACTICE__, --trace]
+    then:
+      exit: 1
+      vars:
+        cli: { regex: '.*cli-factice(\.exe)?' }
+      stdout:
+        template: |
+          Next test to make pass:
+
+          a.clispec.yaml — a
+            ✗ heure
+                $ cli-factice --local-time
+                depends on the time zone of the host: different result with TZ=Pacific/Kiritimati (make the CLI independent of it, or control it: declare TZ in given.env)
+                stdout: differs from expected
+                --- expected
+                +++ actual
+                @@ -1 +1 @@
+                -06:00
+                +20:00
+                trace:
+                  cli: {{cli}}
+                  env: empty
+                  env added by clispec: TZ=Pacific/Kiritimati
+                  exit: 0
+                  stdout (checked):
+                    | 20:00
+                  stderr (unchecked): empty
+                  files after the run: none
+
+          Passing before this one: 0 of 1.
+      stderr: ""
+
+  - name: fill refuse une sortie qui dépend du fuseau
+    given:
+      files:
+        a.clispec.yaml: &vide |
+          name: a
+          tests:
+            - name: heure
+              when: [--local-time]
+              then:
+                stdout:
+    when: [fill, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ heure
+              stdout: output differs with TZ=Pacific/Kiritimati, nothing was filled (make the CLI independent of the time zone, or declare TZ in given.env)
+
+        0 filled, 1 refused
+      stderr: ""
+      files:
+        a.clispec.yaml: *vide

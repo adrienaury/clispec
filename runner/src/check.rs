@@ -190,6 +190,7 @@ mod tests {
             stderr: Vec::new(),
             files: Default::default(),
             dir_name: String::new(),
+            time_zone: None,
             timeout: None,
             listing: Vec::new(),
         }

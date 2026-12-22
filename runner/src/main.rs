@@ -554,6 +554,139 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
     }
 }
 
+/// Fuseaux essayés en plus de celui de l'hôte. Ils ont 25 h d'écart : à tout
+/// instant leurs dates diffèrent, donc l'une au moins diffère de celle de l'hôte.
+const TIME_ZONES: [&str; 2] = ["Pacific/Kiritimati", "Pacific/Pago_Pago"];
+
+/// Relances, avec et sans `TZ`, avant d'accuser le fuseau horaire.
+const TIME_ZONE_CONFIRMATIONS: u32 = 3;
+
+/// Fuseaux à essayer pour un test : aucun s'il contrôle déjà cette frontière.
+fn time_zones(test: &spec::Test) -> &'static [&'static str] {
+    let declared = test
+        .given
+        .env
+        .keys()
+        .any(|name| name == exec::TZ || (cfg!(windows) && name.eq_ignore_ascii_case(exec::TZ)));
+    if declared { &[] } else { &TIME_ZONES }
+}
+
+/// Juge un test, puis, s'il réussit, vérifie qu'il ne dépend pas du fuseau horaire.
+///
+/// Renvoie aussi, pour un échec, l'exécution qu'il décrit.
+fn judge(
+    test: &spec::Test,
+    options: &exec::Options,
+    requested: Option<u32>,
+) -> (Verdict, Option<exec::Outcome>) {
+    let repeated = repeat(test, options, requested);
+    if let (Verdict::Pass | Verdict::Pending(_), Some(reference)) =
+        (&repeated.verdict, &repeated.reference)
+        && let Some((failures, outcome)) =
+            time_zone_dependency(test, options, reference, repeated.runs)
+    {
+        return (Verdict::Fail(failures), outcome);
+    }
+    (repeated.verdict, repeated.shown)
+}
+
+/// Relance un test qui réussit avec d'autres fuseaux : le résultat doit rester le même.
+///
+/// Avant d'accuser le fuseau, l'écart est confirmé en alternant des exécutions
+/// sans et avec `TZ` : un test instable pour une autre raison est signalé comme tel.
+fn time_zone_dependency(
+    test: &spec::Test,
+    options: &exec::Options,
+    reference: &Observed,
+    mut runs: u32,
+) -> Option<(Vec<String>, Option<exec::Outcome>)> {
+    let mut failed = 0;
+    let mut attempt = |zone| {
+        runs += 1;
+        let result = differs(test, options, reference, zone, runs);
+        failed += u32::from(result.is_some());
+        (result, failed, runs)
+    };
+    let unstable = |(mut failures, outcome): Difference, failed: u32, runs: u32| {
+        failures.insert(0, format!("unstable: failed {failed} of {runs} runs"));
+        Some((failures, outcome))
+    };
+    for zone in time_zones(test) {
+        let (Some((mut failures, outcome)), ..) = attempt(Some(zone)) else {
+            continue;
+        };
+        for _ in 0..TIME_ZONE_CONFIRMATIONS {
+            if let (Some(difference), failed, runs) = attempt(None) {
+                return unstable(difference, failed, runs);
+            }
+            if let (None, failed, runs) = attempt(Some(zone)) {
+                return unstable((failures, outcome), failed, runs);
+            }
+        }
+        failures.insert(
+            0,
+            format!(
+                "depends on the time zone of the host: different result with TZ={zone} \
+                 (make the CLI independent of it, or control it: declare TZ in given.env)"
+            ),
+        );
+        return Some((failures, outcome));
+    }
+    None
+}
+
+/// Ce qui ne va pas dans une exécution, et cette exécution.
+type Difference = (Vec<String>, Option<exec::Outcome>);
+
+/// Relance un test qui a réussi ; `None` s'il réussit encore, avec les mêmes valeurs stables.
+fn differs(
+    test: &spec::Test,
+    options: &exec::Options,
+    reference: &Observed,
+    zone: Option<&'static str>,
+    run: u32,
+) -> Option<Difference> {
+    let (verdict, observed, outcome) = attempt(test, options, zone, run);
+    let failures = match verdict {
+        Verdict::Fail(failures) => failures,
+        _ if zone.is_none() => vec![changed(test, reference, &observed)?],
+        _ => {
+            let (name, a, b) = first_change(test, reference, &observed)?;
+            vec![format!("`{name}` is \"{a}\" without TZ, \"{b}\" with it")]
+        }
+    };
+    Some((failures, outcome))
+}
+
+/// Exécute un test une fois et le compare à ses attendus.
+fn attempt(
+    test: &spec::Test,
+    options: &exec::Options,
+    zone: Option<&'static str>,
+    run: u32,
+) -> (Verdict, Observed, Option<exec::Outcome>) {
+    match exec::run(test, options, zone) {
+        Ok(outcome) => {
+            let (verdict, mut bindings) = check::verdict(&test.then, &outcome);
+            for value in bindings.values_mut() {
+                *value = outcome.without_dir_name(value);
+            }
+            (verdict, Observed { run, bindings }, Some(outcome))
+        }
+        Err(e) => (Verdict::Fail(vec![e]), Observed::default(), None),
+    }
+}
+
+/// Bilan des exécutions d'un test, dans l'environnement qu'il déclare.
+struct Repeated {
+    verdict: Verdict,
+    /// Pour un échec, l'exécution qu'il décrit.
+    shown: Option<exec::Outcome>,
+    /// Première exécution réussie.
+    reference: Option<Observed>,
+    runs: u32,
+}
+
 /// Exécute un test `runs` fois : il échoue si une seule exécution échoue.
 ///
 /// L'échec rapporté est celui de la première exécution qui échoue, précédé du
@@ -563,13 +696,7 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// `random` doivent au contraire changer au moins une fois : tant qu'une seule
 /// ne l'a pas fait et que rien n'a échoué, le test est relancé, jusqu'à
 /// `MAX_RUNS_TO_VARY` exécutions.
-///
-/// Renvoie aussi, pour un échec, l'exécution qu'il décrit.
-fn judge(
-    test: &spec::Test,
-    options: &exec::Options,
-    requested: Option<u32>,
-) -> (Verdict, Option<exec::Outcome>) {
+fn repeat(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Repeated {
     let minimum = runs_for(test, requested);
     let mut constant = test.random_vars();
     let mut runs = 0;
@@ -586,17 +713,7 @@ fn judge(
             && unstable.is_none())
     {
         runs += 1;
-        let run = runs;
-        let (verdict, observed, outcome) = match exec::run(test, options) {
-            Ok(outcome) => {
-                let (verdict, mut bindings) = check::verdict(&test.then, &outcome);
-                for value in bindings.values_mut() {
-                    *value = outcome.without_dir_name(value);
-                }
-                (verdict, Observed { run, bindings }, Some(outcome))
-            }
-            Err(e) => (Verdict::Fail(vec![e]), Observed::default(), None),
-        };
+        let (verdict, observed, outcome) = attempt(test, options, None, runs);
         match verdict {
             Verdict::Fail(failures) => {
                 failed += 1;
@@ -651,7 +768,12 @@ fn judge(
         (None, None, Some(channels)) => Verdict::Pending(channels),
         (None, None, None) => Verdict::Pass,
     };
-    (verdict, shown)
+    Repeated {
+        verdict,
+        shown,
+        reference,
+        runs,
+    }
 }
 
 /// Ce qu'on compare d'une exécution à l'autre.
@@ -664,6 +786,22 @@ struct Observed {
 /// Première variable stable (sans `varies`) qui a changé entre deux exécutions.
 fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<String> {
     let (first_run, run) = (first.run, other.run);
+    let (name, a, b) = first_change(test, first, other)?;
+    Some(format!(
+        "unstable value: `{name}` is \"{a}\" in run {first_run}, \
+         \"{b}\" in run {run} \
+         (make this output deterministic; if it depends on randomness or \
+         the clock, control them with an input, or declare them in \
+         given.uncontrolled and reference them with varies)"
+    ))
+}
+
+/// Nom et valeurs, bornées, de la première variable stable qui diffère.
+fn first_change<'a>(
+    test: &'a spec::Test,
+    first: &Observed,
+    other: &Observed,
+) -> Option<(&'a str, String, String)> {
     test.then
         .vars
         .iter()
@@ -671,13 +809,10 @@ fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<Stri
         .find_map(|(name, _)| {
             let (a, b) = (first.bindings.get(name)?, other.bindings.get(name)?);
             (a != b).then(|| {
-                let (a, b) = (context::clip_value(a), context::clip_value(b));
-                format!(
-                    "unstable value: `{name}` is \"{a}\" in run {first_run}, \
-                     \"{b}\" in run {run} \
-                     (make this output deterministic; if it depends on randomness or \
-                     the clock, control them with an input, or declare them in \
-                     given.uncontrolled and reference them with varies)"
+                (
+                    name.as_str(),
+                    context::clip_value(a),
+                    context::clip_value(b),
                 )
             })
         })
@@ -696,7 +831,7 @@ fn never_changed(name: &str, value: &str, runs: u32) -> String {
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.
 ///
 /// Refuse si le test échoue déjà sur ses autres attendus, si la sortie change
-/// d'une exécution à l'autre ou si elle n'est pas du texte UTF-8.
+/// d'une exécution à l'autre ou avec le fuseau horaire, ou si elle n'est pas du texte UTF-8.
 fn outputs(
     test: &spec::Test,
     channels: &[&str],
@@ -704,11 +839,16 @@ fn outputs(
     options: &exec::Options,
 ) -> Result<Vec<String>, String> {
     let mut first: Option<exec::Outcome> = None;
-    for _ in 0..runs {
-        let outcome = exec::run(test, options)?;
+    let zones = time_zones(test).iter().map(|zone| Some(*zone));
+    for zone in (0..runs).map(|_| None).chain(zones) {
+        let outcome = exec::run(test, options, zone)?;
         if let Verdict::Fail(failures) = check::verdict(&test.then, &outcome).0 {
+            let reason = match zone {
+                None => "the test already fails".to_owned(),
+                Some(zone) => format!("the test fails with TZ={zone} (declare TZ in given.env)"),
+            };
             return Err(format!(
-                "the test already fails, nothing was filled:\n{}",
+                "{reason}, nothing was filled:\n{}",
                 failures.join("\n")
             ));
         }
@@ -721,9 +861,17 @@ fn outputs(
                         _ => reference.stderr == outcome.stderr,
                     };
                     if !same {
-                        return Err(format!(
-                            "{channel}: output differs from one run to the next, nothing was filled"
-                        ));
+                        return Err(match zone {
+                            None => format!(
+                                "{channel}: output differs from one run to the next, \
+                                 nothing was filled"
+                            ),
+                            Some(zone) => format!(
+                                "{channel}: output differs with TZ={zone}, nothing was filled \
+                                 (make the CLI independent of the time zone, or declare TZ \
+                                 in given.env)"
+                            ),
+                        });
                     }
                 }
             }

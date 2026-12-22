@@ -99,6 +99,12 @@ comme les autres. Seule exception, sous Windows : `SystemRoot` est transmis avec
 sa valeur de l'hôte, sauf si `given.env` le déclare. Sans lui, beaucoup de
 programmes ne démarrent pas (Node) ou ne peuvent pas ouvrir de socket (Python).
 
+Le fuseau horaire est ce qu'un CLI lit encore sur la machine. Un test qui réussit
+est donc relancé avec deux autres fuseaux, ajoutés dans `TZ` : si son résultat
+change, il échoue (`depends on the time zone of the host`). Il faut rendre la
+sortie indépendante du fuseau, ou déclarer `TZ` dans `given.env`
+([conception, en anglais](docs/schema-design.md#hidden-boundaries-the-time-zone)).
+
 `clispec schema` affiche le JSON Schema de la version installée. Les éditeurs qui
 s'appuient sur le serveur de langage YAML (VS Code avec l'extension YAML,
 Neovim…) s'en servent pour compléter les mots-clés et signaler les erreurs de

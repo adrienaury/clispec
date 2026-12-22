@@ -143,6 +143,12 @@ The only exception is on Windows: `SystemRoot` is passed with its host value,
 unless `given.env` declares it. Without it, many programs do not start (Node) or
 cannot open a socket (Python).
 
+The time zone is the one thing a CLI still reads from the machine. A test that
+passes is therefore run again with two other time zones, added in `TZ`: if its
+result changes, it fails (`depends on the time zone of the host`). Make the
+output independent of the time zone, or declare `TZ` in `given.env`
+([design](docs/schema-design.md#hidden-boundaries-the-time-zone)).
+
 ### Values the spec cannot write
 
 When a value cannot be written in the spec (a pseudo-random draw, a generated

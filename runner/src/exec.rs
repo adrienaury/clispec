@@ -16,6 +16,9 @@ use crate::spec::{Test, relative_path};
 /// Seule variable de l'hôte transmise au CLI, et seulement sous Windows.
 const SYSTEM_ROOT: &str = "SystemRoot";
 
+/// Variable d'environnement du fuseau horaire.
+pub const TZ: &str = "TZ";
+
 /// Réglages d'exécution communs à tous les tests.
 pub struct Options {
     /// Chemin absolu du CLI testé.
@@ -36,6 +39,8 @@ pub struct Outcome {
     pub files: BTreeMap<String, FileState>,
     /// Nom du répertoire du test, tiré au hasard à chaque exécution.
     pub dir_name: String,
+    /// Fuseau ajouté par clispec pour détecter une dépendance cachée.
+    pub time_zone: Option<&'static str>,
     /// Délai dépassé : le processus a été arrêté, ses sorties sont partielles.
     pub timeout: Option<Duration>,
     /// Fichiers du répertoire du test, triés par chemin, si `Options::list_files`.
@@ -74,7 +79,14 @@ pub enum FileState {
 }
 
 /// Lance la commande d'un test. Une erreur signifie que le test n'a pas pu s'exécuter.
-pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
+///
+/// `time_zone` ajoute `TZ` à l'environnement. C'est la seule entorse à « le CLI
+/// ne reçoit que `given.env` », et elle ne sert qu'à la détection.
+pub fn run(
+    test: &Test,
+    options: &Options,
+    time_zone: Option<&'static str>,
+) -> Result<Outcome, String> {
     let dir =
         tempfile::tempdir().map_err(|e| format!("temporary directory: {}", messages::io(&e)))?;
     for (name, content) in &test.given.files {
@@ -108,6 +120,9 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
         && let Some(value) = std::env::var_os(SYSTEM_ROOT)
     {
         command.env(SYSTEM_ROOT, value);
+    }
+    if let Some(zone) = time_zone {
+        command.env(TZ, zone);
     }
     for (name, value) in &test.given.env {
         command.env(name, env_value(value));
@@ -158,6 +173,7 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
+        time_zone,
         timeout: status.is_none().then_some(options.timeout),
         listing: if options.list_files {
             list_files(dir.path())
@@ -297,7 +313,7 @@ mod tests {
         let spec =
             parse("name: x\ntests:\n  - name: t\n    given:\n      env: { A: 1, B: texte }\n")
                 .unwrap();
-        let outcome = run(&spec.tests[0], &options("/usr/bin/env")).unwrap();
+        let outcome = run(&spec.tests[0], &options("/usr/bin/env"), None).unwrap();
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), "A=1\nB=texte\n");
     }
 
@@ -307,7 +323,7 @@ mod tests {
             "name: x\ntests:\n  - name: t\n    when: [-c, 'ln -s /etc/passwd dehors; ln -s cible dedans; echo x > cible']\n    then:\n      files:\n        dehors: x\n        dedans: x\n        absent: x\n",
         )
         .unwrap();
-        let outcome = run(&spec.tests[0], &options("/bin/sh")).unwrap();
+        let outcome = run(&spec.tests[0], &options("/bin/sh"), None).unwrap();
         assert_eq!(outcome.files["dehors"], FileState::Outside);
         assert_eq!(outcome.files["dedans"], FileState::Content(b"x\n".to_vec()));
         assert_eq!(outcome.files["absent"], FileState::Absent);

@@ -73,6 +73,10 @@ when: [--, -file-that-starts-with-a-dash]
   like any other.
   The only exception, on Windows: `SystemRoot` is passed with its host value, unless
   `given.env` declares it (a foundation without which Node does not start).
+- **The time zone must not come from the machine.** A test that passes is run again
+  with two other values of `TZ`, and fails if its result changes (`depends on the
+  time zone of the host`). Make the CLI write UTC, or declare `TZ` in `given.env`
+  when it is an input. Recent versions only.
 - The paths in `files` are relative and stay inside the test directory (no absolute
   path, no `..`).
 

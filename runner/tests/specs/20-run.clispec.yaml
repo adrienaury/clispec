@@ -100,6 +100,8 @@ tests:
   # SystemRoot est déclaré pour que la sortie soit la même partout : sous
   # Windows, c'est la seule variable de l'hôte transmise d'office, et une
   # valeur de given.env la remplace.
+  # TZ l'est aussi : sinon, clispec l'ajoute pour vérifier que le résultat n'en
+  # dépend pas, et ce CLI affiche tout son environnement.
   - name: le CLI ne reçoit que les variables de given.env
     given:
       env:
@@ -110,10 +112,10 @@ tests:
           tests:
             - name: t
               given:
-                env: { A: "1", B: texte, SystemRoot: déclaré }
+                env: { A: "1", B: texte, SystemRoot: déclaré, TZ: UTC }
               when: [--env]
               then:
-                stdout: "A=1\nB=texte\nSystemRoot=déclaré\n"
+                stdout: "A=1\nB=texte\nSystemRoot=déclaré\nTZ=UTC\n"
     when: [run, --cli, __CLI_FACTICE__]
     then:
       exit: 0

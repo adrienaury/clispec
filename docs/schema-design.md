@@ -59,7 +59,9 @@ tests:
    host environment: the CLI receives exactly the variables in `env`, not even
    `PATH`. The only exception is the runtime foundation of Windows: `SystemRoot`
    is passed there with its host value, unless `env` declares it, because Winsock
-   and the system random generator need it.
+   and the system random generator need it. To detect a hidden boundary, clispec
+   also runs the test again with a `TZ` it adds itself (see
+   [below](#hidden-boundaries-the-time-zone)).
 6. `when` is the list of arguments of the CLI under test, one item per argument:
    `[--seed, "1", -c, masking.yml]`. The name of the CLI is not in it: it is given
    at launch (`--cli`). There is no shell, hence no pipe, no redirection and no
@@ -377,6 +379,39 @@ reason.** A value that cannot be reproduced can still be specified: "prints a
 - **`host`**: the name or the files of the machine do not vary from one run to the
   next, and accepting them would weaken isolation.
 - **`network`**: out of scope for v1 (see below).
+
+## Hidden boundaries: the time zone
+
+An empty environment does not hide everything. Without `TZ`, a CLI reads the time
+zone **of the machine**: a test that expects `06:00` passes in CI, in UTC, and
+fails on a laptop in Paris. Running the test again on the same machine shows
+nothing, so clispec changes what should not matter.
+
+1. **A test that passes is run again with `TZ=Pacific/Kiritimati`, then
+   `TZ=Pacific/Pago_Pago`.** Its result must stay the same: same verdict, same
+   values for the variables without `varies`. The two zones are 25 hours apart, so
+   their dates always differ: a local date is caught at any time of the day.
+2. **A test that declares `TZ` in `given.env` controls this boundary** and is not
+   run again. It is the fix when the time zone is an input of the CLI. Otherwise,
+   the CLI should write UTC, or an offset it does not take from the machine.
+3. **It is the only exception to "the CLI receives exactly `given.env`"**, and it
+   is for detection only. The first runs respect the rule, and nothing of the host
+   is let in. A CLI that prints its whole environment sees this `TZ`: its test must
+   declare it.
+4. Before blaming the time zone, clispec alternates runs without and with `TZ`: a
+   test that is unstable for another reason is reported as `unstable`.
+5. `fill` does the same check, and refuses an output that changes.
+
+What it does not detect: a CLI that ignores `TZ` (many Windows programs ask the
+system directly), a zone name the CLI cannot resolve because no time zone database
+is installed, and an output that `then` does not check.
+
+### Rejected alternatives for the time zone
+
+- **Setting `TZ=UTC` for every test**: the result would be the same everywhere, but
+  the dependency would stay hidden, and the spec would not say it.
+- **An option to turn the check on**: a hidden dependency would then stay hidden by
+  default.
 
 ## Out of scope for v1
 
