@@ -98,6 +98,7 @@ clispec fill spec/ --cli target/debug/wcl      # write the outputs of expectatio
 clispec run spec/ --cli target/debug/wcl --runs 10   # run each test 10 times
 clispec run spec/ --cli target/debug/wcl --junit report.xml    # JUnit report for CI
 clispec run spec/ --cli target/debug/wcl --summary summary.md  # Markdown summary (appended to the file)
+clispec schema                                 # print the JSON Schema of the spec format
 ```
 
 `--cli` is the CLI under test: a path (`target/debug/wcl`, `./wcl`) or a bare
@@ -112,6 +113,23 @@ their paths: a numeric prefix (`00-`, `10-`…) sets the implementation order.
 | 0 | valid files | all tests pass | everything is filled, or nothing to fill |
 | 1 | at least one invalid file | at least one test fails | at least one expectation refused |
 | 2 | usage error, no file found | same, or invalid file (no test was run) | same |
+
+### Editor support
+
+`clispec schema` prints the JSON Schema that matches the installed version.
+Editors that rely on the YAML language server (VS Code with the YAML extension,
+Neovim…) use it to complete keywords and report format errors. Save it next to
+the specs:
+
+```sh
+clispec schema > spec/clispec.schema.json
+```
+
+then reference it from the first line of a spec in the same directory:
+
+```yaml
+# yaml-language-server: $schema=clispec.schema.json
+```
 
 ### Isolation
 

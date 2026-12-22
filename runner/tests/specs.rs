@@ -93,6 +93,17 @@ fn own_specs() {
     check(&mut command);
 }
 
+/// Hors des specs : la sortie attendue est le fichier du dépôt lui-même, qu'une
+/// spec devrait recopier en entier.
+#[test]
+fn schema_is_printed_as_is() {
+    let output = clispec().arg("schema").output().unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("schema/clispec.schema.json");
+    assert_eq!(output.stdout, std::fs::read(file).unwrap());
+}
+
 #[test]
 fn examples_are_valid() {
     check(clispec().args(["validate", "examples"]));

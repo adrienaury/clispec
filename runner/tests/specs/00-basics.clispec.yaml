@@ -27,11 +27,29 @@ tests:
             run       Run all tests, in path order
             next      Show only the first failing test: the next thing to implement
             fill      Write actual output into the specs where `stdout:` or `stderr:` is left empty
+            schema    Print the JSON Schema of the spec format (*.clispec.yaml)
             help      Print this message or the help of the given subcommand(s)
 
           Options:
             -h, --help     Print help
             -V, --version  Print version
+
+          Spec format: run `clispec schema`, or see https://github.com/adrienaury/clispec
+
+  - name: schema n'accepte aucun argument
+    when: [schema, a.clispec.yaml]
+    then:
+      exit: 2
+      stdout: ""
+      vars:
+        clispec: { regex: 'clispec(\.exe)?' }
+      stderr:
+        template: |
+          error: unexpected argument 'a.clispec.yaml' found
+
+          Usage: {{clispec}} schema
+
+          For more information, try '--help'.
 
   - name: aucun fichier de spec trouvé
     when: [run, --cli, __CLI_FACTICE__]
