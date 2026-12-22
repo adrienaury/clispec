@@ -1,7 +1,7 @@
-name: Masques sur les champs
-description: Masques déterministes qui ajoutent, retirent, copient ou calculent un champ.
+name: Masks on fields
+description: Deterministic masks that add, remove, copy or compute a field.
 tests:
-  - name: add ajoute un champ absent
+  - name: add adds a missing field
     given:
       stdin: |
         {"name":"Toto"}
@@ -12,7 +12,7 @@ tests:
         {"name":"Toto","newfield":"newvalue"}
       stderr: ""
 
-  - name: remove retire le champ
+  - name: remove removes the field
     given:
       stdin: |
         {"surname":"Toto","name":"Benjamin"}
@@ -23,7 +23,7 @@ tests:
         {"name":"Benjamin"}
       stderr: ""
 
-  - name: replacement copie un autre champ, même imbriqué
+  - name: replacement copies another field, even a nested one
     given:
       stdin: |
         {"fk":{"name":"Toto","name2":"Benjamin"}}
@@ -34,7 +34,7 @@ tests:
         {"fk":{"name":"Benjamin","name2":"Benjamin"}}
       stderr: ""
 
-  - name: template calcule une valeur, avec les fonctions de texte
+  - name: template computes a value, with text functions
     given:
       files:
         masking.yml: |
@@ -50,7 +50,7 @@ tests:
         {"mail":"noel.lea@gmail.com","name":"Léa","surname":"Noël"}
       stderr: ""
 
-  - name: incremental numérote les lignes
+  - name: incremental numbers the lines
     given:
       stdin: |
         {"name":"Toto","id":12}
@@ -63,7 +63,7 @@ tests:
         {"name":"Dorothy","id":7}
       stderr: ""
 
-  - name: duration décale une date
+  - name: duration shifts a date
     given:
       stdin: |
         {"date":"2020-01-01T00:00:00Z"}
@@ -74,7 +74,7 @@ tests:
         {"date":"2019-12-30T00:00:00Z"}
       stderr: ""
 
-  - name: dateParser change le format d'une date
+  - name: dateParser changes the format of a date
     given:
       stdin: |
         {"date":"2020-06-08"}
@@ -85,7 +85,7 @@ tests:
         {"date":"06/08/20"}
       stderr: ""
 
-  - name: "preserve: null garde les valeurs nulles"
+  - name: "preserve: null keeps null values"
     given:
       files:
         masking.yml: |
@@ -93,7 +93,7 @@ tests:
           masking:
             - selector: { jsonpath: name }
               preserve: "null"
-              mask: { constant: masque }
+              mask: { constant: masked }
       stdin: |
         {"name":"paul"}
         {"name":""}
@@ -101,12 +101,12 @@ tests:
     then:
       exit: 0
       stdout: |
-        {"name":"masque"}
-        {"name":"masque"}
+        {"name":"masked"}
+        {"name":"masked"}
         {"name":null}
       stderr: ""
 
-  - name: command remplace la valeur par la sortie d'un programme, cherché dans PATH
+  - name: command replaces the value with the output of a program, looked up in PATH
     given:
       env: { PATH: /usr/bin:/bin }
       stdin: |

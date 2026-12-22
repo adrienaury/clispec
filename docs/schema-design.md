@@ -1,19 +1,18 @@
-# clispec — Conception du DSL (brouillon v1, version minimale)
+# clispec — Design of the DSL (draft v1, minimal version)
 
-## Principe
+## Principle
 
-Un test, c'est un **état initial**, les **arguments** passés au CLI testé et des
-**attendus**. Rien de plus.
+A test is an **initial state**, the **arguments** passed to the CLI under test,
+and **expectations**. Nothing more.
 
-Une suite de specs décrit **un seul CLI**, et chaque test en isole **une
-exécution** : toutes les frontières du CLI sont bouchonnées dans `given`, ses
-sorties observées dans `then`. La vision complète est dans le
-[README](../README.fr.md#vision).
+A suite of specs describes **a single CLI**, and each test isolates **one run**
+of it: all the boundaries of the CLI are stubbed in `given`, its outputs observed
+in `then`. The full vision is in the [README](../README.md#vision).
 
 ```yaml
 name: wcl
 tests:
-  - name: compte les lignes lues sur stdin
+  - name: counts the lines read from stdin
     given:
       stdin: |
         a
@@ -25,140 +24,136 @@ tests:
         2
 ```
 
-## Mots-clés (la liste complète : 20)
+## Keywords (the complete list: 20)
 
-| Niveau | Mot-clé | Rôle |
+| Level | Keyword | Role |
 |---|---|---|
-| fichier | `name` | nom de la spec |
-| fichier | `description` | ce sur quoi se concentre cette spec (facultatif) |
-| fichier | `tests` | liste des tests, du plus simple au plus complexe |
-| test | `name` | description du comportement |
-| test | `given` | état initial |
-| test | `when` | arguments passés au CLI testé (liste ; absent : aucun argument) |
-| test | `then` | attendus |
-| given | `stdin` | entrée standard |
-| given | `files` | fichiers présents avant l'exécution (chemin → contenu) |
-| given | `env` | variables d'environnement, les seules que reçoit le CLI |
-| given | `uncontrolled` | frontières non contrôlées : `random` ou `clock` → raison |
-| then | `exit` | code retour |
-| then | `stdout` | sortie standard |
-| then | `stderr` | sortie d'erreur |
-| then | `files` | fichiers attendus après l'exécution (chemin → contenu) |
-| valeur | `template` | la sortie est identique au modèle, aux variables `{{nom}}` près |
-| then | `vars` | variables des modèles : nom → domaine |
-| variable | `regex` | domaine : expression qui doit correspondre à la valeur entière |
-| variable | `varies` | frontières non contrôlées dont dépend la valeur, qui peut alors changer d'une exécution à l'autre |
-| variable | `distinct` | la valeur diffère de celle des autres variables `distinct` |
+| file | `name` | name of the spec |
+| file | `description` | what this spec focuses on (optional) |
+| file | `tests` | list of tests, from the simplest to the most complex |
+| test | `name` | description of the behavior |
+| test | `given` | initial state |
+| test | `when` | arguments passed to the CLI under test (list; if omitted: no arguments) |
+| test | `then` | expectations |
+| given | `stdin` | standard input |
+| given | `files` | files present before the run (path → content) |
+| given | `env` | environment variables, the only ones the CLI receives |
+| given | `uncontrolled` | uncontrolled boundaries: `random` or `clock` → reason |
+| then | `exit` | exit code |
+| then | `stdout` | standard output |
+| then | `stderr` | standard error |
+| then | `files` | files expected after the run (path → content) |
+| value | `template` | the output is identical to the template, except for the `{{name}}` variables |
+| then | `vars` | variables of the templates: name → domain |
+| variable | `regex` | domain: an expression that must match the whole value |
+| variable | `varies` | uncontrolled boundaries the value depends on; it may then change from one run to the next |
+| variable | `distinct` | the value differs from that of the other `distinct` variables |
 
-## Règles
+## Rules
 
-1. **Une valeur texte est comparée à l'identique.** C'est le cas normal.
-2. Les blocs YAML gèrent le retour à la ligne final : `|` en ajoute un, `|-` n'en
-   ajoute pas.
-3. **Ce qui n'est pas écrit dans `then` n'est pas vérifié.**
-4. Dans `then.files`, `null` signifie « ce fichier ne doit pas exister ».
-5. Chaque test s'exécute dans un répertoire temporaire vide. Rien n'est hérité
-   de l'environnement de l'hôte : le CLI reçoit exactement les variables de
-   `env`, pas même `PATH`. Seule exception, le socle d'exécution de Windows :
-   `SystemRoot` y est transmis avec sa valeur de l'hôte, sauf si `env` le
-   déclare, car Winsock et le générateur aléatoire du système en ont besoin.
-6. `when` est la liste des arguments du CLI testé, un élément par argument :
-   `[--seed, "1", -c, masking.yml]`. Le nom du CLI n'y figure pas : il est
-   donné au lancement (`--cli`). Pas de shell, donc ni pipe, ni redirection, ni
-   expansion de variables. Les arguments sont des textes : un nombre s'écrit
-   entre guillemets (`"1"`), sinon la spec est invalide.
-7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
-   (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
-8. **Une sortie fait partie du contrat, ou n'en fait pas partie.** Si oui, elle
-   est écrite en entier : texte exact, ou modèle dont chaque partie libre est
-   nommée (la cause donnée par le système dans un message d'erreur). Sinon, elle
-   est absente de `then`. Il n'y a pas de vérification partielle.
-9. YAML 1.2 : seuls `true` et `false` sont des booléens (`name: yes` reste un
-   texte), et une clé en double est une erreur.
+1. **A text value is compared exactly.** This is the normal case.
+2. YAML blocks handle the final newline: `|` adds one, `|-` does not.
+3. **What is not written in `then` is not checked.**
+4. In `then.files`, `null` means "this file must not exist".
+5. Each test runs in an empty temporary directory. Nothing is inherited from the
+   host environment: the CLI receives exactly the variables in `env`, not even
+   `PATH`. The only exception is the runtime foundation of Windows: `SystemRoot`
+   is passed there with its host value, unless `env` declares it, because Winsock
+   and the system random generator need it.
+6. `when` is the list of arguments of the CLI under test, one item per argument:
+   `[--seed, "1", -c, masking.yml]`. The name of the CLI is not in it: it is given
+   at launch (`--cli`). There is no shell, hence no pipe, no redirection and no
+   variable expansion. Arguments are text: a number is written in quotes (`"1"`),
+   otherwise the spec is invalid.
+7. To share content between tests, use YAML anchors (`&name` / `*name`). No
+   keyword is needed.
+8. **An output is part of the contract, or it is not.** If it is, it is written in
+   full: exact text, or a template whose every free part is named (the cause given
+   by the system in an error message). If it is not, it is absent from `then`.
+   There is no partial check.
+9. YAML 1.2: only `true` and `false` are booleans (`name: yes` remains text), and
+   a duplicate key is an error.
 
 ```yaml
 then:
   exit: 2
-  stdout: ""                       # doit être vide
-  stderr: "outil: missing.txt introuvable\n"
+  stdout: ""                       # must be empty
+  stderr: "tool: missing.txt not found\n"
   files:
     out.txt: "2\n"
-    tmp.lock: null                 # ne doit pas exister
+    tmp.lock: null                 # must not exist
 ```
 
-## Organisation et ordre des specs
+## Organization and order of the specs
 
-Une spec par fichier, chaque fichier se concentre sur un aspect. La hiérarchie
-et l'ordre reposent sur **l'arborescence**, pas sur des mots-clés :
+One spec per file, and each file focuses on one aspect. Hierarchy and order rely
+on the **file tree**, not on keywords:
 
-- **un dossier = un thème** (masquage, logs, cache…) ;
-- **un fichier = un aspect** du thème ;
-- **un préfixe numérique fixe l'ordre** : on lit les chemins dans l'ordre
-  alphabétique, et cet ordre est celui de l'implémentation, du plus simple au
-  plus avancé ;
-- **à l'intérieur d'un fichier**, les tests sont aussi ordonnés du plus simple
-  au plus complexe.
+- **a directory = a theme** (masking, logs, cache…);
+- **a file = an aspect** of the theme;
+- **a numeric prefix sets the order**: paths are read in alphabetical order, and
+  that order is the implementation order, from the simplest to the most advanced;
+- **inside a file**, tests are also ordered from the simplest to the most complex.
 
 ```
 spec/
-  00-basics.clispec.yaml          # --help, option inconnue, lancement sans paramètre
+  00-basics.clispec.yaml          # --help, unknown option, launch without arguments
   10-masking/
     00-constant.clispec.yaml
     20-random-choice.clispec.yaml
   20-logs/
-    00-verbosity.clispec.yaml     # format des logs sur stderr selon --verbosity
+    00-verbosity.clispec.yaml     # format of the logs on stderr depending on --verbosity
   30-cache/
     00-dump.clispec.yaml
 ```
 
-Les numéros vont de 10 en 10 pour pouvoir insérer un fichier sans tout
-renuméroter.
+Numbers go up in tens, so that a file can be inserted without renumbering
+everything.
 
-Chaque fichier a un `name` et une `description` facultative : à quoi sert
-cette spec, sur quoi elle se concentre. Avec `description`, le DSL compte
-**14 mots-clés**, et 20 avec les modèles (`template`, `vars`, `regex`, `varies`,
-`distinct`) et les frontières non contrôlées (`uncontrolled`, voir plus bas).
+Each file has a `name` and an optional `description`: what this spec is for, what
+it focuses on. With `description`, the DSL has **14 keywords**, and 20 with
+templates (`template`, `vars`, `regex`, `varies`, `distinct`) and uncontrolled
+boundaries (`uncontrolled`, see below).
 
-Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
-faire passer le premier qui échoue, recommencer.** Le runner l'outille sans
-rien ajouter au DSL :
+For an agent working test-first, the rule is simple: **take the tests in order,
+make the first failing one pass, repeat.** The runner supports it without adding
+anything to the DSL:
 
-- `clispec run spec/ --cli target/debug/pimo` exécute tout dans cet ordre ;
-- `clispec run spec/20-logs/ --cli target/debug/pimo` ne lance qu'un thème ;
-- `clispec run spec/ --cli target/debug/pimo --runs 10` relance chaque test
-  10 fois pour détecter les tests instables ;
-- `clispec next spec/ --cli target/debug/pimo` affiche uniquement le premier
-  test en échec, avec son diff : c'est la prochaine chose à implémenter.
-  `--trace` y ajoute le détail de l'exécution.
+- `clispec run spec/ --cli target/debug/pimo` runs everything in this order;
+- `clispec run spec/20-logs/ --cli target/debug/pimo` runs a single theme;
+- `clispec run spec/ --cli target/debug/pimo --runs 10` runs each test 10 times to
+  detect unstable tests;
+- `clispec next spec/ --cli target/debug/pimo` shows only the first failing test,
+  with its diff: it is the next thing to implement. `--trace` adds the details of
+  the run.
 
-Le contexte affiché sur un échec ne change ni le verdict, ni ce que reçoit le
-CLI : ce qui n'est pas dans `then` reste non vérifié.
+The context shown on a failure changes neither the verdict nor what the CLI
+receives: what is not in `then` remains unchecked.
 
-## Valeurs que la spec ne peut pas écrire : modèles et variables
+## Values the spec cannot write: templates and variables
 
-### Le problème
+### The problem
 
-À graine fixée, un masque `randomChoice: [Mickael, Mathieu, Marcel]` donne
-toujours la même sortie. Mais **laquelle** ? Seule une implémentation peut le
-dire : la valeur dépend du générateur, de la dérivation de la graine, de
-l'ordre des tirages. Écrite dans la spec, `graine 1 → Mickael` est une
-**observation d'une implémentation**, pas une spécification : personne ne peut
-implémenter le CLI à partir d'elle.
+With a fixed seed, a `randomChoice: [Mickael, Mathieu, Marcel]` mask always gives
+the same output. But **which one**? Only an implementation can tell: the value
+depends on the generator, on how the seed is derived, on the order of the draws.
+Written in the spec, `seed 1 → Mickael` is an **observation of an
+implementation**, not a specification: nobody can implement the CLI from it.
 
-Une spec distingue donc deux sortes de valeurs :
+A spec therefore distinguishes two kinds of values:
 
-| Sorte | Exemple | Qui peut l'écrire ? |
+| Kind | Example | Who can write it? |
 |---|---|---|
-| **propriété** | chaque nom vient de la liste ; la même entrée donne la même sortie ; c'est stable à graine fixée | l'auteur, avant tout code |
-| **vecteur de référence** | graine 1 + `name=1` → `Mickael` | une implémentation de référence (`clispec fill`) |
+| **property** | each name comes from the list; the same input gives the same output; it is stable with a fixed seed | the author, before any code |
+| **reference vector** | seed 1 + `name=1` → `Mickael` | a reference implementation (`clispec fill`) |
 
-Les propriétés s'écrivent avec un **modèle** (`template`) et ses **variables**
-(`vars`). Les vecteurs de référence restent des valeurs exactes.
+Properties are written with a **template** (`template`) and its **variables**
+(`vars`). Reference vectors remain exact values.
 
-### Modèles
+### Templates
 
 ```yaml
-- name: avec graine, le masquage est cohérent et le cache reprend les mêmes valeurs
+- name: with a seed, masking is consistent and the cache holds the same values
   given:
     files:
       masking.yml: |
@@ -176,8 +171,8 @@ Les propriétés s'écrivent avec un **modèle** (`template`) et ses **variables
   then:
     exit: 0
     vars:
-      toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
-      titi: *prenom
+      toto: &name { regex: "Mickael|Mathieu|Marcel" }
+      titi: *name
     stdout:
       template: |
         {"name":"{{toto}}"}
@@ -186,214 +181,205 @@ Les propriétés s'écrivent avec un **modèle** (`template`) et ses **variables
     files:
       cache.jsonl:
         template: |
-          {"key":"Titi","value":"{{titi}}"}
           {"key":"Toto","value":"{{toto}}"}
+          {"key":"Titi","value":"{{titi}}"}
 ```
 
-Règles :
+Rules:
 
-1. **Un modèle est comparé à l'identique, sauf ses variables.** Il porte sur
-   la sortie entière, comme une valeur exacte. Il s'utilise partout où une
-   valeur texte est attendue : `stdout`, `stderr`, `then.files`.
-2. **Dans un modèle, `{{identifiant}}` est toujours une variable** (lettres,
-   chiffres et `_`, sans espace, ne commence pas par un chiffre). Toute autre
-   forme reste du texte : `{{ }}`, `{{ nom }}`, `{{.Name}}`, un `{{` seul.
-   Écrire littéralement `{{nom}}` dans un modèle demande une variable de
-   domaine `\{\{nom\}\}`. C'est le prix d'une syntaxe sans échappement. Hors d'un modèle, `{{` n'a aucun sens particulier.
-3. **Chaque variable est déclarée dans `then.vars`, avec un domaine `regex`.**
-   Une variable non déclarée, ou déclarée mais jamais utilisée, rend la spec
-   invalide. Le domaine porte sur la valeur entière (il est ancré). Une
-   variable sans domaine laisserait passer un CLI qui écrit n'importe quoi :
-   le domaine est ce qui guide l'implémenteur. **Une variable ne couvre que ce
-   qui est libre ; tout le reste s'écrit dans le modèle.** Un domaine `.*` qui
-   entoure un texte attendu est un `contains` déguisé : il cache ce que le CLI
-   écrit autour. Les ancres YAML évitent de le
-   répéter.
-4. **Une variable a une seule valeur dans tout le test**, dans toutes les
-   sorties où elle apparaît. Deux variables différentes peuvent avoir la même
-   valeur : Toto et Titi peuvent tirer le même prénom.
-5. **`distinct: true`** : toutes les variables marquées `distinct` du test ont
-   des valeurs deux à deux différentes (identifiants générés, masque qui
-   garantit l'unicité).
-6. **Une valeur est stable d'une exécution à l'autre**, sauf si elle cite avec
-   `varies` une frontière déclarée non contrôlée (voir
-   [plus bas](#frontières-non-contrôlées)). C'est une conséquence directe du
-   principe : `given` bouchonne toutes les frontières du CLI, la sortie n'a
-   donc aucune raison de changer.
-7. **La portée est le test, donc une exécution.** Aucune variable n'est
-   partagée entre tests : « graine 1 et graine 2 donnent des résultats
-   différents » oppose deux exécutions et ne s'écrit pas.
+1. **A template is compared exactly, except for its variables.** It covers the
+   whole output, like an exact value. It can be used wherever a text value is
+   expected: `stdout`, `stderr`, `then.files`.
+2. **In a template, `{{identifier}}` is always a variable** (letters, digits and
+   `_`, no spaces, does not start with a digit). Any other form remains text:
+   `{{ }}`, `{{ name }}`, `{{.Name}}`, a lone `{{`. Writing a literal `{{name}}` in
+   a template requires a variable with the domain `\{\{name\}\}`. That is the price
+   of a syntax without escaping. Outside a template, `{{` has no special meaning.
+3. **Each variable is declared in `then.vars`, with a `regex` domain.** A variable
+   that is not declared, or declared but never used, makes the spec invalid. The
+   domain applies to the whole value (it is anchored). A variable without a domain
+   would let a CLI write anything: the domain is what guides the implementer.
+   **A variable covers only what is free; everything else is written in the
+   template.** A `.*` domain around an expected text is a `contains` in disguise:
+   it hides what the CLI writes around it. YAML anchors avoid repeating a domain.
+4. **A variable has a single value throughout the test**, in every output where it
+   appears. Two different variables may have the same value: Toto and Titi may draw
+   the same name.
+5. **`distinct: true`**: all the variables of the test marked `distinct` have
+   pairwise different values (generated identifiers, a mask that guarantees
+   uniqueness).
+6. **A value is stable from one run to the next**, unless it references with
+   `varies` a boundary declared as uncontrolled (see
+   [below](#uncontrolled-boundaries)). This follows directly from the principle:
+   `given` stubs all the boundaries of the CLI, so the output has no reason to
+   change.
+7. **The scope is the test, hence one run.** No variable is shared between tests:
+   "seed 1 and seed 2 give different results" compares two runs and cannot be
+   written.
 
 ```yaml
 given:
   uncontrolled:
-    random: "identifiants uniques entre machines : une graine créerait des doublons"
+    random: "identifiers unique across machines: a seed would create duplicates"
 then:
   vars:
     id1: &id { regex: "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", varies: random, distinct: true }
     id2: *id
   stdout:
     template: |
-      créé {{id1}}
-      créé {{id2}}
+      created {{id1}}
+      created {{id2}}
 ```
 
-### Ce que fait le runner
+### What the runner does
 
-- `run` et `next` exécutent **au moins deux fois** un test qui a une variable
-  sans `varies`, et comparent les valeurs liées : la règle 6 est ainsi vérifiée
-  par la commande par défaut. `--runs N` s'applique avec ce minimum de 2.
-- En cas d'échec, le rapport nomme les variables : « toto vaut « Marcel »
-  (stdout, ligne 1), mais « Mathieu » (fichier cache.jsonl, ligne 2) ».
-- Un modèle n'est jamais « à remplir » : `fill` n'y touche pas.
+- `run` and `next` run a test **at least twice** when it has a variable without
+  `varies`, and compare the bound values: rule 6 is thus checked by the default
+  command. `--runs N` applies with this minimum of 2.
+- On failure, the report names the variables, their two values and where each one
+  was found (`stdout`, `stderr` or a file, with the line).
+- A template is never "to fill": `fill` does not touch it.
 
-Le matcher est un retour arrière (backtracking) sur les segments du modèle :
-le texte littéral est comparé à l'identique, chaque variable essaie les
-découpages compatibles avec son domaine et avec les valeurs déjà liées, y
-compris d'une sortie à l'autre (stdout, stderr, puis les fichiers dans
-l'ordre de leurs chemins).
+The matcher backtracks over the segments of the template: literal text is compared
+exactly, and each variable tries the splits compatible with its domain and with
+the values already bound, including from one output to another (stdout, stderr,
+then the files in the order of their paths).
 
-### Vecteurs de référence : `clispec fill`
+### Reference vectors: `clispec fill`
 
-Quand la reproductibilité entre versions fait partie du contrat (un
-utilisateur qui rejoue un masquage avec la même graine attend le même
-résultat après une mise à jour), les valeurs exactes deviennent une spec à
-part entière, comme les vecteurs de test d'une RFC. On les écrit dans **un
-test séparé**, nommé comme tel, à côté du test à modèle qui reste la spec du
-comportement :
+When reproducibility across versions is part of the contract (a user who replays a
+masking with the same seed expects the same result after an update), the exact
+values become a spec in their own right, like the test vectors of an RFC. They are
+written in **a separate test**, named as such, next to the template test that
+remains the spec of the behavior:
 
 ```yaml
-- name: vecteurs de référence, graine 1
-  given: { files: { masking.yml: *conf }, stdin: *entrees }
+- name: reference vectors, seed 1
+  given: { files: { masking.yml: *conf }, stdin: *input }
   then:
-    stdout:      # rempli par clispec fill
+    stdout:      # filled by clispec fill
 ```
 
-`clispec fill` exécute les tests dont un attendu `stdout` ou `stderr` est vide
-(`stdout:`, `stdout: ~`) et y écrit la sortie obtenue.
+`clispec fill` runs the tests with an empty `stdout` or `stderr` expectation
+(`stdout:`, `stdout: ~`) and writes the actual output there.
 
-- Seule la ligne vide est remplacée : commentaires et mise en forme du reste
-  du fichier sont conservés. Une sortie sur plusieurs lignes est écrite en bloc
-  littéral (`|`), une sortie sur une ligne entre guillemets.
-- Chaque test est exécuté plusieurs fois (`--runs`, 2 par défaut) : si la
-  sortie change, rien n'est rempli.
-- Si le test échoue déjà sur ses autres attendus (par exemple `exit`), rien
-  n'est rempli.
-- Le fichier modifié est relu avant d'être écrit : chaque valeur doit redonner
-  exactement la sortie obtenue.
+- Only the empty line is replaced: comments and formatting are kept in the rest of
+  the file. An output of several lines is written as a literal block (`|`), an
+  output of one line in quotes.
+- Each test is run several times (`--runs`, 2 by default): if the output changes,
+  nothing is filled.
+- If the test already fails on its other expectations (for example `exit`),
+  nothing is filled.
+- The modified file is parsed again before being written: each value must give
+  back exactly the actual output.
 
-Les fichiers ne sont pas concernés : dans `then.files`, une valeur vide
-signifie « ce fichier ne doit pas exister ».
+Files are not concerned: in `then.files`, an empty value means "this file must not
+exist".
 
-Tant qu'un attendu n'est pas rempli, `clispec run` signale le test comme
-« à remplir » sans le faire échouer.
+As long as an expectation is not filled, `clispec run` reports the test as
+"to fill" without making it fail.
 
-Un vecteur de référence ne remplace jamais le modèle : une réimplémentation
-avec un autre générateur échouerait aux vecteurs tout en respectant chaque
-propriété. Les vecteurs disent seulement si elle est **identique** à
-l'ancienne.
+A reference vector never replaces the template: a reimplementation with another
+generator would fail the vectors while respecting every property. The vectors only
+say whether it is **identical** to the old one.
 
-### Alternatives écartées
+### Rejected alternatives
 
-- **Un langage de templating existant** (Jinja, Go, Mustache) : ils servent à
-  produire du texte, pas à le reconnaître. On n'en garde que les délimiteurs
-  `{{ }}`, familiers ; leurs échappements (`{{ '{{' }}`, `{% raw %}`) sont
-  illisibles.
-- **`regex` comme attendu** (accepté jusqu'à la 0.2) : un modèle dit la même
-  chose, en mieux. La partie variable a un nom et un domaine, le reste est
-  comparé à l'identique, et l'échec donne un diff. `regex` ne désigne plus que
-  le domaine d'une variable.
-- **`contains`** (accepté jusqu'à la 0.3) : il vérifie un texte sans dire ce
-  qu'est le reste, et évite ainsi de décider si la sortie fait partie du
-  contrat. Exemple réel : des logs horodatés à la minute passaient presque
-  toujours, puis échouaient quand la minute changeait entre deux exécutions. Un
-  modèle oblige à voir l'heure, à la nommer et à déclarer `clock`.
-- **`regex` avec groupes nommés et références arrière** : aucun mot-clé de
-  plus, mais illisible sur du JSON, où chaque `{`, `"` et `.` s'échappe.
-- **Imposer l'algorithme du générateur** : seulement quand la compatibilité
-  l'exige, et cela s'exprime déjà par des vecteurs de référence.
-- **Des assertions statistiques** (« chaque prénom apparaît sur 100
-  entrées ») : instables par nature.
-- **Des variables partagées entre tests** : elles cassent l'isolation.
+- **An existing templating language** (Jinja, Go, Mustache): they are made to
+  produce text, not to recognize it. Only their familiar `{{ }}` delimiters are
+  kept; their escapes (`{{ '{{' }}`, `{% raw %}`) are unreadable.
+- **`regex` as an expectation** (accepted until 0.2): a template says the same
+  thing, better. The variable part has a name and a domain, the rest is compared
+  exactly, and a failure gives a diff. `regex` now only means the domain of a
+  variable.
+- **`contains`** (accepted until 0.3): it checks a text without saying what the
+  rest is, and so avoids deciding whether the output is part of the contract. A
+  real example: logs timestamped to the minute almost always passed, then failed
+  when the minute changed between two runs. A template forces the author to see the
+  time, to name it and to declare `clock`.
+- **`regex` with named groups and backreferences**: no extra keyword, but
+  unreadable on JSON, where every `{`, `"` and `.` must be escaped.
+- **Imposing the algorithm of the generator**: only when compatibility requires
+  it, and reference vectors already express that.
+- **Statistical assertions** ("each name appears over 100 inputs"): unstable by
+  nature.
+- **Variables shared between tests**: they break isolation.
 
-## Frontières non contrôlées
+## Uncontrolled boundaries
 
-**Toute frontière est contrôlée par `given`, ou déclarée non contrôlée avec une
-raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton de
-43 caractères base64url » est une spec complète.
+**Every boundary is controlled by `given`, or declared uncontrolled with a
+reason.** A value that cannot be reproduced can still be specified: "prints a
+43-character base64url token" is a complete spec.
 
 ```yaml
-- name: génère un jeton d'API
+- name: generates an API token
   given:
     uncontrolled:
-      random: "jeton de sécurité : une graine serait une faille"
+      random: "security token: a seed would be a flaw"
   when: [token, new]
   then:
     vars:
-      jeton: { regex: "[A-Za-z0-9_-]{43}", varies: random }
+      token: { regex: "[A-Za-z0-9_-]{43}", varies: random }
     stdout:
       template: |
-        {{jeton}}
+        {{token}}
 ```
 
-1. **La liste des frontières est fermée** : `random` (aléa sans graine) et
-   `clock` (horloge).
-2. **La raison est obligatoire.** Elle s'adresse au lecteur : pourquoi la spec
-   n'exige-t-elle pas que cette frontière soit une entrée ?
-3. **Une variable qui varie cite sa frontière** : `varies: random`, ou une liste
-   quand elle dépend de plusieurs (`varies: [clock, random]` pour un ULID ou un
-   UUIDv7). Citer une frontière non déclarée rend la spec invalide, comme
-   déclarer une frontière qui ne sert à rien.
-4. **`uncontrolled` décrit le monde extérieur, jamais un manque de déterminisme
-   du CLI.** Un ordre d'itération ou une concurrence interne ne vient pas de
-   l'extérieur : c'est un défaut, même quand le langage le tire au hasard. La
-   spec exige un ordre, et le test échoue tant que le CLI ne le respecte pas.
-5. **La déclaration n'ouvre aucun accès.** Le CLI ne reçoit rien de plus : elle
-   rend visible un écart qui existe déjà. L'isolation du test est inchangée.
+1. **The list of boundaries is closed**: `random` (unseeded randomness) and
+   `clock`.
+2. **The reason is mandatory.** It is meant for the reader: why does the spec not
+   require this boundary to be an input?
+3. **A variable that varies references its boundary**: `varies: random`, or a list
+   when it depends on several (`varies: [clock, random]` for a ULID or a UUIDv7).
+   Referencing an undeclared boundary makes the spec invalid, and so does declaring
+   a boundary that is not used.
+4. **`uncontrolled` describes the outside world, never a lack of determinism in
+   the CLI.** An iteration order or internal concurrency does not come from
+   outside: it is a defect, even when the language draws it at random. The spec
+   requires an order, and the test fails as long as the CLI does not respect it.
+5. **The declaration opens no access.** The CLI receives nothing more: it makes
+   visible a gap that already exists. The isolation of the test is unchanged.
 
-### Quand déroger ?
+### When to make an exception?
 
-- **Aléa de sécurité** (clé, jeton, sel) : la dérogation est la bonne réponse.
-  Offrir une graine serait une faille.
-- **Autre aléa** (tirage, échantillon, masquage) : préférer une entrée contrôlée
-  (`--seed`, une variable d'environnement).
-- **Horloge** : préférer une entrée contrôlée, par exemple `SOURCE_DATE_EPOCH`
-  dans `given.env`. La dérogation `clock` sert aux CLI qui ne peuvent pas encore
-  l'accepter : la spec dit alors seulement à quoi ressemble la date.
+- **Security randomness** (key, token, salt): the exception is the right answer.
+  Offering a seed would be a flaw.
+- **Other randomness** (draw, sample, masking): prefer a controlled input
+  (`--seed`, an environment variable).
+- **Clock**: prefer a controlled input, for example `SOURCE_DATE_EPOCH` in
+  `given.env`. The `clock` exception is for CLIs that cannot accept one yet: the
+  spec then only says what the date looks like.
 
-### Ce que fait le runner
+### What the runner does with them
 
-- `run`, son résumé Markdown et `validate` comptent les dérogations, une par
-  test et par frontière : `Uncontrolled boundaries: 2 (random: 1, clock: 1)`.
-- `--strict` (`run` et `validate`) les refuse : une spec qui en déclare est
-  invalide, et aucun test n'est exécuté. `--allow random`, répétable, admet une
-  frontière malgré `--strict`.
+- `run`, its Markdown summary and `validate` count the exceptions, one per test
+  and per boundary: `Uncontrolled boundaries: 2 (random: 1, clock: 1)`.
+- `--strict` (`run` and `validate`) refuses them: a spec that declares any is
+  invalid, and no test is run. `--allow random`, which can be repeated, accepts a
+  boundary despite `--strict`.
 
-### Alternatives écartées
+### Rejected alternatives for boundaries
 
-- **`unordered`** (comparer des lignes sans tenir compte de leur ordre) : il
-  s'accommoderait d'une sortie non déterministe au lieu de la faire corriger.
-- **`varies: true`** : il ne dit ni quelle frontière n'est pas contrôlée, ni
-  pourquoi.
-- **`host`** : le nom ou les fichiers de la machine ne varient pas d'une
-  exécution à l'autre, et les admettre affaiblirait l'isolation.
-- **`network`** : hors du périmètre de la v1 (voir ci-dessous).
+- **`unordered`** (comparing lines regardless of their order): it would
+  accommodate a non-deterministic output instead of getting it fixed.
+- **`varies: true`**: it says neither which boundary is not controlled, nor why.
+- **`host`**: the name or the files of the machine do not vary from one run to the
+  next, and accepting them would weaken isolation.
+- **`network`**: out of scope for v1 (see below).
 
-## Hors périmètre de la v1
+## Out of scope for v1
 
-- Les propriétés statistiques des sorties non déterministes : un modèle en
-  vérifie la forme (`varies`), pas la distribution.
-- Les processus serveur et les échanges réseau. S'ils entrent un jour dans le
-  périmètre, ce sera comme une frontière bouchonnée de façon déclarative dans
-  `given` (un faux serveur qui répond X), jamais comme un script.
+- Statistical properties of non-deterministic outputs: a template checks their
+  shape (`varies`), not their distribution.
+- Server processes and network exchanges. If they ever come into scope, it will be
+  as a boundary stubbed declaratively in `given` (a fake server that answers X),
+  never as a script.
 
-## Exclu par principe
+## Excluded on principle
 
-- **Les scénarios en plusieurs étapes.** Un test isole une exécution : chaque
-  étape se teste séparément, l'état produit par l'une étant déclaré dans le
-  `given` de la suivante.
-- **Le shell, les pipes et les scripts dans `when`**, qui décrivent un pipeline
-  et non le CLI testé. `when` ne contient que des arguments : ils sont
-  inexprimables.
-- **Les autres programmes que le CLI testé**, et plus largement tout ce qui
-  relève des tests d'intégration.
+- **Multi-step scenarios.** A test isolates one run: each step is tested
+  separately, the state produced by one being declared in the `given` of the next.
+- **Shell, pipes and scripts in `when`**, which describe a pipeline and not the CLI
+  under test. `when` contains only arguments: they cannot be expressed.
+- **Programs other than the CLI under test**, and more broadly everything that
+  belongs to integration testing.

@@ -1,7 +1,7 @@
-name: Masque constant
-description: Le masque le plus simple, sans aléatoire.
+name: Constant mask
+description: The simplest mask, without randomness.
 tests:
-  - name: remplace la valeur par une constante
+  - name: replaces the value with a constant
     given:
       files:
         masking.yml: |

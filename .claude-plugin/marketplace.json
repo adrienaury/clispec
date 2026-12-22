@@ -1,6 +1,6 @@
 {
   "name": "clispec",
-  "description": "Plugin clispec : skill pour spécifier, relire et implémenter des CLI avec clispec.",
+  "description": "clispec plugin: a skill to specify, review and implement CLIs with clispec.",
   "owner": {
     "name": "Adrien Aury"
   },
@@ -8,7 +8,7 @@
     {
       "name": "clispec",
       "source": "./",
-      "description": "Spécifier, relire et implémenter des CLI avec clispec, un DSL YAML de spécification comportementale."
+      "description": "Specify, review and implement CLIs with clispec, a YAML DSL for behavioral specifications."
     }
   ]
 }

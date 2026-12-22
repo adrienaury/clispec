@@ -1,19 +1,19 @@
 <!--
-Le titre et la description de la PR deviennent le message du commit (fusion en squash).
-Le titre suit les Conventional Commits, avec un sujet en anglais et en minuscule :
-il devient une entrée du changelog. Exemple : `feat(dsl): add the description keyword`.
+The title and description of the PR become the commit message (squash merge).
+The title follows Conventional Commits, with a lowercase subject: it becomes a
+changelog entry. Example: `feat(dsl): add the description keyword`.
 -->
 
-## Objet
+## Purpose
 
 <!--
-Ce que change la PR, et pourquoi. Lien vers l'issue si utile.
-En cas de rupture, termine par un paragraphe `BREAKING CHANGE: …` (sans les
-accents graves), en anglais, qui dit comment migrer : il est repris dans le changelog.
+What the PR changes, and why. Link to the issue if useful.
+For a breaking change, end with a `BREAKING CHANGE: …` paragraph (without the
+backquotes) that says how to migrate: it is copied into the changelog.
 -->
 
-## Vérifications
+## Checks
 
-- [ ] Le titre respecte les Conventional Commits (types et portées de CONTRIBUTING.md).
-- [ ] Un changement visible du DSL, du runner ou de l'action est signalé (`feat`, `fix`, `!` et paragraphe `BREAKING CHANGE` en cas de rupture).
-- [ ] Les specs d'exemple restent valides au regard du JSON Schema.
+- [ ] The title follows Conventional Commits (types and scopes in CONTRIBUTING.md).
+- [ ] A visible change to the DSL, the runner or the action is flagged (`feat`, `fix`, `!` and a `BREAKING CHANGE` paragraph for a breaking change).
+- [ ] The example specs are still valid against the JSON Schema.

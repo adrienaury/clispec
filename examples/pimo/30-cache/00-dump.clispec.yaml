@@ -1,9 +1,9 @@
-name: Cache de valeurs
+name: Value cache
 description: |
-  Un cache associe chaque valeur d'entrée à sa valeur masquée. Il s'exporte, se
-  recharge, et peut garantir des valeurs uniques.
+  A cache maps each input value to its masked value. It can be dumped and loaded
+  again, and can guarantee unique values.
 tests:
-  - name: un cache donne la même valeur masquée à la même entrée
+  - name: a cache gives the same masked value to the same input
     given:
       files:
         masking.yml: &conf |
@@ -26,8 +26,8 @@ tests:
         {"id":5}
       stderr: ""
 
-  # Douze valeurs : avec deux ou trois, un ordre laissé au hasard serait souvent le bon.
-  - name: --dump-cache écrit le cache dans un fichier, dans l'ordre de première apparition
+  # Twelve values: with two or three, an order left to chance would often be the right one.
+  - name: --dump-cache writes the cache to a file, in order of first appearance
     given:
       files: { masking.yml: *conf }
       stdin: |
@@ -63,7 +63,7 @@ tests:
           {"key":15,"value":25}
           {"key":6,"value":27}
 
-  - name: --load-cache réutilise les valeurs d'un fichier
+  - name: --load-cache reuses the values of a file
     given:
       files:
         masking.yml: *conf
@@ -81,10 +81,10 @@ tests:
         {"id":8}
       stderr: ""
 
-  - name: un cache unique donne des valeurs toutes différentes
+  - name: a unique cache gives values that are all different
     given:
       files:
-        masking.yml: &unique |
+        masking.yml: |
           version: "1"
           seed: 1
           masking:
@@ -102,9 +102,9 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        toto: &prenom { regex: "Mickael|Mathieu|Marcel", distinct: true }
-        titi: *prenom
-        tata: *prenom
+        toto: &name { regex: "Mickael|Mathieu|Marcel", distinct: true }
+        titi: *name
+        tata: *name
       stdout:
         template: |
           {"name":"{{toto}}"}
@@ -112,10 +112,10 @@ tests:
           {"name":"{{toto}}"}
           {"name":"{{tata}}"}
 
-  - name: un cache non déclaré est une erreur de configuration
+  - name: an undeclared cache is a configuration error
     given:
       uncontrolled:
-        clock: PIMO horodate ses logs avec l'heure système, sans option pour la fixer
+        clock: PIMO timestamps its logs with the system time, and has no option to set it
       files:
         masking.yml: |
           version: "1"
@@ -129,7 +129,7 @@ tests:
       exit: 1
       stdout: ""
       vars:
-        heure: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
+        time: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
       stderr:
         template: |
-          {{heure}} ERR Cannot configure pipeline error="Cannot build pipeline: Cache 'id' not found for 'id'" config=masking.yml context=stdin input-line=0
+          {{time}} ERR Cannot configure pipeline error="Cannot build pipeline: Cache 'id' not found for 'id'" config=masking.yml context=stdin input-line=0

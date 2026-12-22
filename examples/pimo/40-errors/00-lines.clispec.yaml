@@ -1,0 +1,51 @@
+name: Data errors
+description: A line that cannot be masked stops PIMO, unless asked otherwise.
+tests:
+  - name: an invalid date stops the processing with code 4
+    given:
+      uncontrolled:
+        clock: PIMO timestamps its logs with the system time, and has no option to set it
+      stdin: &dates |
+        {"date": "Toto"}
+        {"date": "2020-01-01T00:00:00Z"}
+    when: [--mask, "date={duration: '-P2D'}"]
+    then:
+      exit: 4
+      stdout: ""
+      vars:
+        time: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
+        duration: { regex: '"[0-9.]+µs"|[0-9.]+m?s', varies: clock }
+      stderr:
+        template: |
+          {{time}} ERR Cannot execute pipeline error="Pipeline didn't complete run: parsing time \"Toto\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"Toto\" as \"2006\"" config=masking.yml duration={{duration}} input-line=1 output-line=1
+
+  - name: --skip-line-on-error skips the line and continues
+    given: { stdin: *dates }
+    when: [--skip-line-on-error, --mask, "date={duration: '-P2D'}"]
+    then:
+      exit: 0
+      stdout: &rest |
+        {"date":"2019-12-30T00:00:00Z"}
+      stderr: ""
+
+  - name: --catch-errors writes the skipped line to a file, as is
+    given: { stdin: *dates }
+    when: [--catch-errors, errors.jsonl, --mask, "date={duration: '-P2D'}"]
+    then:
+      exit: 0
+      stdout: *rest
+      stderr: ""
+      files:
+        errors.jsonl: |
+          {"date": "Toto"}
+
+  - name: --skip-field-on-error removes the field and keeps the line
+    given:
+      stdin: |
+        {"id":1,"date":"Toto"}
+    when: [--skip-field-on-error, --mask, "date={duration: '-P2D'}"]
+    then:
+      exit: 0
+      stdout: |
+        {"id":1}
+      stderr: ""

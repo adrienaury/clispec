@@ -1,114 +1,116 @@
 ---
 name: clispec
-description: Spécifier, relire et implémenter des applications en ligne de commande (CLI) avec clispec, un DSL YAML (fichiers *.clispec.yaml) qui décrit le comportement attendu d'un CLI — arguments, stdin, fichiers et environnement en entrée ; code retour, stdout, stderr et fichiers en sortie. Utilise cette skill dès qu'un projet contient des fichiers *.clispec.yaml ou un dossier de specs clispec, quand l'utilisateur veut écrire ou compléter la spec d'un CLI, faire relire une spec, ou implémenter (ou corriger) un CLI à partir de ses specs, même s'il ne prononce pas le mot « clispec » (« spécifie le comportement de mon outil en ligne de commande », « implémente ce CLI en TDD à partir des specs », « que manque-t-il à ma spec ? »).
+description: Specify, review and implement command-line applications (CLIs) with clispec, a YAML DSL (*.clispec.yaml files) that describes the expected behavior of a CLI — arguments, stdin, files and environment as input; exit code, stdout, stderr and files as output. Use this skill whenever a project contains *.clispec.yaml files or a directory of clispec specs, or when the user wants to write or complete the spec of a CLI, have a spec reviewed, or implement (or fix) a CLI from its specs, even if they do not say the word "clispec" ("specify the behavior of my command-line tool", "implement this CLI test-first from the specs", "what is missing from my spec?").
 ---
 
 # clispec
 
-clispec spécifie le comportement observable d'**un seul CLI**. Chaque test isole
-**une exécution** : toutes les frontières du CLI sont bouchonnées dans `given`
-(arguments, stdin, fichiers, environnement) et seules ses sorties sont observées
-dans `then` (code retour, stdout, stderr, fichiers). La spec décrit ce qu'il faut
-construire : un humain ou un agent doit pouvoir implémenter le CLI à partir
-d'elle seule.
+clispec specifies the observable behavior of **a single CLI**. Each test isolates
+**one run**: all the boundaries of the CLI are stubbed in `given` (arguments,
+stdin, files, environment) and only its outputs are observed in `then` (exit code,
+stdout, stderr, files). The spec describes what to build: a human or an agent must
+be able to implement the CLI from it alone.
 
-## Choisir le parcours
+## Choosing the workflow
 
-| L'utilisateur veut… | Lire |
+| The user wants to… | Read |
 |---|---|
-| écrire une spec, ou en ajouter une partie | [references/ecrire.md](references/ecrire.md) |
-| faire relire une spec existante | [references/relire.md](references/relire.md) |
-| implémenter ou corriger le CLI à partir des specs | [references/implementer.md](references/implementer.md) |
+| write a spec, or add a part to one | [references/write.md](references/write.md) |
+| have an existing spec reviewed | [references/review.md](references/review.md) |
+| implement or fix the CLI from the specs | [references/implement.md](references/implement.md) |
 
-Lis aussi [references/dsl.md](references/dsl.md) avant d'écrire ou de modifier
-le moindre fichier `*.clispec.yaml` : le format est strict, et une spec invalide
-n'exécute aucun test.
+Also read [references/dsl.md](references/dsl.md) before writing or modifying any
+`*.clispec.yaml` file: the format is strict, and an invalid spec runs no test.
 
-## Le DSL en bref
+Talk to the user in their language, and write the names and descriptions of the
+tests in the language of the project.
+
+## The DSL in short
 
 ```yaml
-name: Comptage des lignes          # nom de la spec
-description: Lecture sur stdin.    # facultatif : ce sur quoi elle se concentre
-tests:                             # du plus simple au plus complexe
-  - name: compte les lignes lues sur stdin
-    given:                         # état initial, entièrement décrit
+name: Line count                   # name of the spec
+description: Reading from stdin.   # optional: what it focuses on
+tests:                             # from the simplest to the most complex
+  - name: counts the lines read from stdin
+    given:                         # initial state, fully described
       stdin: |
         a
         b
-    when: [-l]                     # arguments du CLI, un élément par argument
-    then:                          # attendus ; ce qui n'est pas écrit n'est pas vérifié
+    when: [-l]                     # arguments of the CLI, one item per argument
+    then:                          # expectations; what is not written is not checked
       exit: 0
       stdout: |
         2
       stderr: ""
 ```
 
-Vingt mots-clés en tout. Une valeur texte est comparée **à l'identique** ; la
-seule alternative est `template` (identique à un modèle, aux variables
-`{{nom}}` près, pour les valeurs que la spec ne peut pas écrire).
+Twenty keywords in all. A text value is compared **exactly**; the only alternative
+is `template` (identical to a template, except for the `{{name}}` variables, for
+values the spec cannot write).
 
-## Organisation des specs
+## Organization of the specs
 
-Les specs vivent dans un dossier (par convention `spec/` à la racine du projet).
-L'arborescence porte la hiérarchie et l'ordre, sans mot-clé :
+Specs live in a directory (by convention `spec/` at the root of the project). The
+file tree carries the hierarchy and the order, without any keyword:
 
 ```
 spec/
-  00-basics.clispec.yaml      # sans argument, --help, --version, option inconnue
-  10-<thème>/
+  00-basics.clispec.yaml      # no arguments, --help, --version, unknown option
+  10-<theme>/
     00-<aspect>.clispec.yaml
     10-<aspect>.clispec.yaml
-  20-<thème>/
+  20-<theme>/
     ...
 ```
 
-Un dossier = un thème, un fichier = un aspect, un préfixe numérique (de 10 en 10)
-= l'ordre d'implémentation, du plus simple au plus avancé. Les tests d'un fichier
-suivent le même ordre.
+A directory = a theme, a file = an aspect, a numeric prefix (in tens) = the
+implementation order, from the simplest to the most advanced. The tests of a file
+follow the same order.
 
-## L'outil `clispec`
+## The `clispec` tool
 
 ```sh
-clispec validate spec/                 # vérifie le format (n'exécute rien)
-clispec run  spec/ --cli <binaire>     # exécute tous les tests, dans l'ordre
-clispec next spec/ --cli <binaire>     # n'affiche que le premier test en échec
-clispec next spec/ --cli <binaire> --trace     # avec le détail de son exécution
-clispec fill spec/ --cli <binaire>     # écrit les sorties des stdout:/stderr: laissés vides
-clispec run  spec/ --cli <binaire> --runs 10   # détecte les tests instables
+clispec validate spec/                 # checks the format (runs nothing)
+clispec run  spec/ --cli <binary>      # runs all the tests, in order
+clispec next spec/ --cli <binary>      # shows only the first failing test
+clispec next spec/ --cli <binary> --trace     # with the details of its run
+clispec fill spec/ --cli <binary>      # writes the outputs of stdout:/stderr: left empty
+clispec run  spec/ --cli <binary> --runs 10   # detects unstable tests
 ```
 
-`--cli` est un chemin (`target/debug/outil`, `./outil`) ou un nom cherché dans le
+`--cli` is a path (`target/debug/tool`, `./tool`) or a name looked up in the
 `PATH`.
 
 | Code | `validate` | `run`, `next` | `fill` |
 |---|---|---|---|
-| 0 | fichiers valides | tous les tests passent | tout est rempli, ou rien à remplir |
-| 1 | au moins un fichier invalide | au moins un test échoue | au moins un attendu refusé |
-| 2 | erreur d'usage, aucun fichier | idem, ou spec invalide (aucun test exécuté) | idem |
+| 0 | valid files | all tests pass | everything is filled, or nothing to fill |
+| 1 | at least one invalid file | at least one test fails | at least one expectation refused |
+| 2 | usage error, no file | same, or invalid spec (no test was run) | same |
 
-`--runs` et `--trace` n'existent que dans les versions récentes : vérifie leur
-présence avec `clispec run --help`. Si `--runs` manque, relance simplement `clispec run` plusieurs fois.
+`--runs` and `--trace` only exist in recent versions: check that they are there
+with `clispec run --help`. If `--runs` is missing, simply run `clispec run` several
+times.
 
-Si `clispec` n'est pas installé, télécharge le binaire de la dernière release :
-https://github.com/adrienaury/clispec/releases (archives Linux x86_64 et
-aarch64, Windows x86_64, avec `SHA256SUMS`). Par exemple sous Linux x86_64 :
+If `clispec` is not installed, download the binary of the latest release:
+https://github.com/adrienaury/clispec/releases (archives for Linux x86_64 and
+aarch64, Windows x86_64, with `SHA256SUMS`). For example on Linux x86_64:
 
 ```sh
 curl -sSfL -o clispec.tar.gz \
   https://github.com/adrienaury/clispec/releases/latest/download/clispec-v<VERSION>-x86_64-unknown-linux-musl.tar.gz
 ```
 
-Le nom de l'archive contient la version : consulte la page des releases pour la
-connaître.
+The name of the archive contains the version: look at the releases page to find
+it.
 
-## Ce que clispec ne fait pas, par principe
+## What clispec does not do, on principle
 
-- **Pas d'étapes** : un enchaînement se teste étape par étape, l'état produit
-  par l'une (un fichier) étant déclaré dans le `given` de la suivante.
-- **Pas de shell** : `when` ne contient que des arguments, jamais de pipe ni de
-  script, ni le nom d'un autre programme.
-- **Pas de tests d'intégration** : serveurs, bases de données, plusieurs
-  programmes qui coopèrent relèvent d'autres outils.
+- **No steps**: a sequence is tested step by step, the state produced by one (a
+  file) being declared in the `given` of the next.
+- **No shell**: `when` contains only arguments, never a pipe or a script, nor the
+  name of another program.
+- **No integration tests**: servers, databases and several programs working
+  together belong to other tools.
 
-Si l'utilisateur demande l'une de ces choses, explique pourquoi et propose la
-forme clispec équivalente (tests séparés, fichiers dans `given`…).
+If the user asks for one of these, explain why and suggest the equivalent clispec
+form (separate tests, files in `given`…).
