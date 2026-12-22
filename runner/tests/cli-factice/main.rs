@@ -14,6 +14,8 @@
 //! | `--random` | écrit sur stdout la valeur aléatoire de l'exécution, suivie d'un retour à la ligne |
 //! | `--write-random CHEMIN` | écrit la valeur aléatoire de l'exécution dans le fichier CHEMIN |
 //! | `--exit-random` | s'arrête avec le code 0 ou 1, au hasard |
+//! | `--lines N` | écrit sur stdout les nombres de 1 à N, un par ligne |
+//! | `--write-lines CHEMIN N` | écrit dans le fichier CHEMIN les nombres de 1 à N, un par ligne |
 //! | `--sleep SECONDES` | attend |
 //! | `--exit CODE` | s'arrête avec ce code retour |
 //!
@@ -34,6 +36,14 @@ fn alea() -> String {
         .unwrap_or_default()
         .as_nanos();
     format!("{nanos}-{}", std::process::id())
+}
+
+/// Les nombres de 1 à `count`, un par ligne.
+fn lines(count: &str) -> Result<String, String> {
+    let count: u32 = count
+        .parse()
+        .map_err(|_| format!("{count} : nombre de lignes attendu"))?;
+    Ok((1..=count).map(|i| format!("{i}\n")).collect())
 }
 
 fn main() -> ExitCode {
@@ -89,6 +99,14 @@ fn main() -> ExitCode {
             }
             "--write-random" => value("--write-random").and_then(|path| {
                 std::fs::write(&path, &alea).map_err(|e| format!("--write-random {path} : {e}"))
+            }),
+            "--lines" => value("--lines").and_then(|v| {
+                out.write_all(lines(&v)?.as_bytes()).unwrap();
+                Ok(())
+            }),
+            "--write-lines" => value("--write-lines").and_then(|path| {
+                let text = lines(&value("--write-lines")?)?;
+                std::fs::write(&path, text).map_err(|e| format!("--write-lines {path} : {e}"))
             }),
             "--sleep" => value("--sleep").and_then(|v| {
                 let secs: u64 = v

@@ -72,6 +72,7 @@ suivent le même ordre.
 clispec validate spec/                 # vérifie le format (n'exécute rien)
 clispec run  spec/ --cli <binaire>     # exécute tous les tests, dans l'ordre
 clispec next spec/ --cli <binaire>     # n'affiche que le premier test en échec
+clispec next spec/ --cli <binaire> --trace     # avec le détail de son exécution
 clispec fill spec/ --cli <binaire>     # écrit les sorties des stdout:/stderr: laissés vides
 clispec run  spec/ --cli <binaire> --runs 10   # détecte les tests instables
 ```
@@ -85,8 +86,8 @@ clispec run  spec/ --cli <binaire> --runs 10   # détecte les tests instables
 | 1 | au moins un fichier invalide | au moins un test échoue | au moins un attendu refusé |
 | 2 | erreur d'usage, aucun fichier | idem, ou spec invalide (aucun test exécuté) | idem |
 
-`--runs` n'existe que dans les versions récentes : vérifie sa présence avec
-`clispec run --help`. S'il manque, relance simplement `clispec run` plusieurs fois.
+`--runs` et `--trace` n'existent que dans les versions récentes : vérifie leur
+présence avec `clispec run --help`. Si `--runs` manque, relance simplement `clispec run` plusieurs fois.
 
 Si `clispec` n'est pas installé, télécharge le binaire de la dernière release :
 https://github.com/adrienaury/clispec/releases (archives Linux x86_64 et

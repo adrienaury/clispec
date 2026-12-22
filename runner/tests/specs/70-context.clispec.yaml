@@ -1,0 +1,363 @@
+name: Contexte d'un échec
+description: |
+  Un échec montre la fin des sorties que le test ne vérifie pas, et --trace
+  détaille l'exécution. Une sortie peut être énorme : tout affichage est borné,
+  et un fichier n'est montré que par son diff avec l'attendu.
+tests:
+  - name: un échec montre les sorties non vérifiées et la commande qui le détaille
+    given:
+      files:
+        a.clispec.yaml: &cause |
+          name: a
+          tests:
+            - name: t
+              when: [--stderr, "fichier absent\n", --exit, "3"]
+              then:
+                exit: 0
+                stdout: ""
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --stderr 'fichier absent
+        ' --exit 3
+              exit : attendu 0, obtenu 3
+              stderr (non vérifié) :
+                | fichier absent
+
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+      vars:
+        cli: &chemin { regex: '\S+|''.+''' }
+      stderr: { template: "Pour détailler le premier échec : clispec next a.clispec.yaml --cli {{cli}} --trace\n" }
+
+  - name: un test réussi ne montre pas ses sorties non vérifiées
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stderr, "avertissement\n"]
+              then:
+                stdout: ""
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ t
+
+        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+      stderr: ""
+
+  - name: seules les 10 dernières lignes d'une sortie non vérifiée sont montrées
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--lines, "250", --exit, "1"]
+              then:
+                exit: 0
+    when: [next, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        Prochain test à faire passer :
+
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --lines 250 --exit 1
+              exit : attendu 0, obtenu 1
+              stdout (non vérifié) :
+                … 240 ligne(s) masquée(s)
+                | 241
+                | 242
+                | 243
+                | 244
+                | 245
+                | 246
+                | 247
+                | 248
+                | 249
+                | 250
+
+        0 test(s) passent avant celui-ci, sur 1.
+
+  - name: le diff d'un fichier énorme est borné
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--write-lines, gros.txt, "100000"]
+              then:
+                files:
+                  gros.txt: "1\n"
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ t
+              $ cli-factice --write-lines gros.txt 100000
+              fichier gros.txt : différent de l'attendu
+              --- attendu
+              +++ obtenu
+              @@ -1 +1,100000 @@
+               1
+              +2
+              +3
+              +4
+              +5
+              +6
+              +7
+              +8
+              +9
+              +10
+              +11
+              +12
+              +13
+              +14
+              +15
+              +16
+              +17
+              +18
+              +19
+              +20
+              +21
+              +22
+              +23
+              +24
+              +25
+              +26
+              +27
+              +28
+              +29
+              +30
+              +31
+              +32
+              +33
+              +34
+              +35
+              +36
+              +37
+              +38
+              +39
+              +40
+              +41
+              +42
+              +43
+              +44
+              +45
+              +46
+              +47
+              +48
+              +49
+              +50
+              +51
+              +52
+              +53
+              +54
+              +55
+              +56
+              +57
+              +58
+              +59
+              +60
+              +61
+              +62
+              +63
+              +64
+              +65
+              +66
+              +67
+              +68
+              +69
+              +70
+              +71
+              +72
+              +73
+              +74
+              +75
+              +76
+              +77
+              +78
+              +79
+              +80
+              +81
+              +82
+              +83
+              +84
+              +85
+              +86
+              +87
+              +88
+              +89
+              +90
+              +91
+              +92
+              +93
+              +94
+              +95
+              +96
+              +97
+              … 99903 ligne(s) de diff masquée(s)
+
+        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+
+  - name: --trace détaille l'exécution, et liste les fichiers sans montrer leur contenu
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              given:
+                env: { LANG: fr, NIVEAU: "2" }
+                files: { conf/a.yml: "secret\n" }
+              when: [--stdout, "ok\n", --write, out.txt, "2\n", --write, perdu.log, "oubli\n"]
+              then:
+                stdout: "ok\n"
+                files:
+                  out.txt: "3\n"
+    when: [next, --cli, __CLI_FACTICE__, --trace]
+    then:
+      exit: 1
+      vars:
+        cli: { regex: '.+' }
+      stdout:
+        template: |
+          Prochain test à faire passer :
+
+          a.clispec.yaml — a
+            ✗ t
+                $ cli-factice --stdout 'ok
+          ' --write out.txt '2
+          ' --write perdu.log 'oubli
+          '
+                fichier out.txt : différent de l'attendu
+                --- attendu
+                +++ obtenu
+                @@ -1 +1 @@
+                -3
+                +2
+                trace :
+                  cli : {{cli}}
+                  env :
+                    LANG=fr
+                    NIVEAU=2
+                  exit : 0
+                  stdout (vérifié) :
+                    | ok
+                  stderr (non vérifié) : vide
+                  fichiers après l'exécution :
+                    conf/a.yml (7 octet(s), donné, non vérifié)
+                    out.txt (2 octet(s), vérifié)
+                    perdu.log (6 octet(s), écrit par le CLI, non vérifié)
+
+          0 test(s) passent avant celui-ci, sur 1.
+      stderr: ""
+
+  - name: un délai dépassé montre ce que le CLI a eu le temps d'écrire
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              when: [--stderr, "connexion en cours\n", --sleep, "5"]
+              then:
+                exit: 0
+                stdout: "ok\n"
+    when: [run, --cli, __CLI_FACTICE__, --timeout, "1", --trace]
+    then:
+      exit: 1
+      vars:
+        cli: { regex: '.+' }
+      stdout:
+        template: |
+          a.clispec.yaml — a
+            ✗ t
+                $ cli-factice --stderr 'connexion en cours
+          ' --sleep 5
+                délai dépassé (1 s), processus arrêté
+                trace :
+                  cli : {{cli}}
+                  env : vide
+                  exit : aucun (délai dépassé)
+                  stdout (vérifié) : vide
+                  stderr (non vérifié) :
+                    | connexion en cours
+                  fichiers après l'exécution : aucun
+
+          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+      stderr: ""
+
+  - name: la commande proposée reprend --timeout et --runs
+    given:
+      files:
+        a.clispec.yaml: *cause
+    when: [run, --cli, __CLI_FACTICE__, --timeout, "5", --runs, "2"]
+    then:
+      exit: 1
+      vars:
+        cli: *chemin
+      stderr: { template: "Pour détailler le premier échec : clispec next a.clispec.yaml --cli {{cli}} --timeout 5 --runs 2 --trace\n" }
+
+  - name: le résumé Markdown reprend l'extrait
+    given:
+      files:
+        a.clispec.yaml: *cause
+    when: [run, --cli, __CLI_FACTICE__, --summary, resume.md]
+    then:
+      exit: 1
+      files:
+        resume.md: |+
+          ### ❌ clispec : 0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+
+          | Spec | Réussis | Échoués | À remplir |
+          |---|---:|---:|---:|
+          | ❌ `a.clispec.yaml` — a | 0 | 1 | 0 |
+
+          #### Échecs
+
+          <details><summary><code>a.clispec.yaml</code> — t</summary>
+
+          ```
+          $ cli-factice --stderr 'fichier absent
+          ' --exit 3
+          exit : attendu 0, obtenu 3
+          stderr (non vérifié) :
+            | fichier absent
+          ```
+
+          </details>
+
+  - name: le rapport JUnit reprend l'extrait
+    given:
+      uncontrolled: { clock: le rapport contient la durée de chaque test }
+      files:
+        a.clispec.yaml: *cause
+    when: [run, --cli, __CLI_FACTICE__, --junit, rapport.xml]
+    then:
+      exit: 1
+      vars:
+        total: &duree { regex: '\d+\.\d{3}', varies: clock }
+        suite: *duree
+        t1: *duree
+      files:
+        rapport.xml:
+          template: |
+            <?xml version="1.0" encoding="UTF-8"?>
+            <testsuites name="clispec" tests="1" failures="1" errors="0" skipped="0" time="{{total}}">
+              <testsuite name="a" file="a.clispec.yaml" tests="1" failures="1" errors="0" skipped="0" time="{{suite}}">
+                <testcase name="t" classname="a.clispec.yaml" file="a.clispec.yaml" time="{{t1}}">
+                  <failure message="exit : attendu 0, obtenu 3">exit : attendu 0, obtenu 3&#10;stderr (non vérifié) :&#10;  | fichier absent</failure>
+                </testcase>
+              </testsuite>
+            </testsuites>

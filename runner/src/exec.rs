@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -20,6 +21,8 @@ pub struct Options {
     pub cli: PathBuf,
     /// Délai maximal d'une exécution.
     pub timeout: Duration,
+    /// Liste les fichiers du répertoire du test après chaque exécution.
+    pub list_files: bool,
 }
 
 /// Ce qu'une exécution a produit.
@@ -32,6 +35,18 @@ pub struct Outcome {
     pub files: BTreeMap<String, FileState>,
     /// Nom du répertoire du test, tiré au hasard à chaque exécution.
     pub dir_name: String,
+    /// Délai dépassé : le processus a été arrêté, ses sorties sont partielles.
+    pub timeout: Option<Duration>,
+    /// Fichiers du répertoire du test, triés par chemin, si `Options::list_files`.
+    pub listing: Vec<Entry>,
+}
+
+/// Fichier présent dans le répertoire du test après l'exécution ; il n'est pas lu.
+pub struct Entry {
+    /// Chemin relatif, séparé par des `/`.
+    pub name: String,
+    /// Taille en octets ; `None` pour un lien symbolique.
+    pub size: Option<u64>,
 }
 
 impl Outcome {
@@ -110,46 +125,124 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
     let start = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            break status;
+            break Some(status);
         }
         if start.elapsed() > options.timeout {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!(
-                "délai dépassé ({} s), processus arrêté",
-                options.timeout.as_secs()
-            ));
+            break None;
         }
         thread::sleep(Duration::from_millis(5));
     };
-    let _ = writer.join();
+    let (stdout, stderr) = if status.is_some() {
+        let _ = writer.join();
+        (out.finish(), err.finish())
+    } else {
+        // Un processus lancé par le CLI peut lui survivre et garder les tubes
+        // ouverts : on n'attend pas leur fin.
+        thread::sleep(Duration::from_millis(50));
+        (out.so_far(), err.so_far())
+    };
 
     Ok(Outcome {
-        code: status.code(),
-        stdout: out.join().unwrap_or_default(),
-        stderr: err.join().unwrap_or_default(),
+        code: status.and_then(|status| status.code()),
+        stdout,
+        stderr,
         files: read_files(dir.path(), test.then.files.keys()),
         dir_name: dir
             .path()
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
+        timeout: status.is_none().then_some(options.timeout),
+        listing: if options.list_files {
+            list_files(dir.path())
+        } else {
+            Vec::new()
+        },
     })
 }
 
-fn env_value(value: &Value) -> String {
+/// Texte transmis au CLI pour une valeur de `given.env`.
+pub fn env_value(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
         other => other.to_string(),
     }
 }
 
-fn drain(mut pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = pipe.read_to_end(&mut buf);
-        buf
-    })
+/// Sortie du CLI, lue dans un fil à part.
+struct Drain {
+    buffer: Arc<Mutex<Vec<u8>>>,
+    reader: JoinHandle<()>,
+}
+
+impl Drain {
+    /// Toute la sortie, une fois le tube fermé.
+    fn finish(self) -> Vec<u8> {
+        let _ = self.reader.join();
+        take(&self.buffer)
+    }
+
+    /// Ce qui a été lu jusqu'ici.
+    fn so_far(&self) -> Vec<u8> {
+        take(&self.buffer)
+    }
+}
+
+fn take(buffer: &Mutex<Vec<u8>>) -> Vec<u8> {
+    std::mem::take(&mut *buffer.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+fn drain(mut pipe: impl Read + Send + 'static) -> Drain {
+    let buffer = Arc::new(Mutex::new(Vec::new()));
+    let shared = Arc::clone(&buffer);
+    let reader = thread::spawn(move || {
+        let mut chunk = [0; 64 * 1024];
+        loop {
+            match pipe.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => shared
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
+    });
+    Drain { buffer, reader }
+}
+
+/// Fichiers du répertoire du test, triés par chemin. Les liens ne sont pas suivis.
+fn list_files(root: &Path) -> Vec<Entry> {
+    let mut entries = Vec::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            // `DirEntry::metadata` ne suit pas les liens.
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
+            if metadata.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            let parts: Vec<_> = path
+                .strip_prefix(root)
+                .unwrap_or(&path)
+                .iter()
+                .map(|part| part.to_string_lossy())
+                .collect();
+            entries.push(Entry {
+                name: parts.join("/"),
+                size: (!metadata.is_symlink()).then_some(metadata.len()),
+            });
+        }
+    }
+    entries.sort_by(|a, b| a.name.cmp(&b.name));
+    entries
 }
 
 fn read_files<'a>(
@@ -190,6 +283,7 @@ mod tests {
         Options {
             cli: PathBuf::from(cli),
             timeout: Duration::from_secs(10),
+            list_files: false,
         }
     }
 
@@ -225,6 +319,7 @@ mod windows_tests {
         Options {
             cli: PathBuf::from(std::env::var_os("ComSpec").expect("ComSpec de l'hôte")),
             timeout: Duration::from_secs(10),
+            list_files: false,
         }
     }
 

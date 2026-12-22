@@ -15,6 +15,7 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
+use crate::context::clip_value;
 use crate::spec::Var;
 
 /// Valeur de chaque variable, après une correspondance réussie.
@@ -144,9 +145,9 @@ pub fn check(outputs: &[Output], vars: &BTreeMap<String, Var>) -> Result<Binding
         if let Some(other) = occurrences.iter().find(|b| b.value != first.value) {
             return Err(Mismatch::Conflict(format!(
                 "« {name} » vaut « {} » ({}), mais « {} » ({})",
-                first.value,
+                clip_value(first.value),
                 at(first),
-                other.value,
+                clip_value(other.value),
                 at(other)
             )));
         }
@@ -161,7 +162,7 @@ pub fn check(outputs: &[Output], vars: &BTreeMap<String, Var>) -> Result<Binding
                      alors qu'elles sont déclarées distinct",
                     at(x[0]),
                     at(y[0]),
-                    x[0].value
+                    clip_value(x[0].value)
                 )));
             }
         }

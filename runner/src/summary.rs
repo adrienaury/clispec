@@ -80,7 +80,11 @@ fn render(suites: &[Suite], derogations: Option<&str>) -> String {
     if !failures.is_empty() {
         out.push_str("#### Échecs\n\n");
         for (suite, case, lines) in failures {
-            let body = format!("$ {}\n{}", case.command, lines.join("\n"));
+            let body = format!(
+                "$ {}\n{}",
+                case.command,
+                [lines.as_slice(), &case.context].concat().join("\n")
+            );
             let fence = fence_for(&body);
             let _ = writeln!(
                 out,
@@ -122,6 +126,7 @@ mod tests {
             command: "outil -l".into(),
             seconds: 0.0,
             verdict,
+            context: Vec::new(),
         }
     }
 

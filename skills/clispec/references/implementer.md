@@ -45,7 +45,8 @@ La spec fait foi. Ces règles en découlent :
 
    La commande affiche le premier test en échec, avec la commande lancée et le
    diff entre l'attendu et l'obtenu. Les specs sont ordonnées du plus simple au
-   plus avancé : suis cet ordre.
+   plus avancé : suis cet ordre. Si la cause n'est pas claire, relance avec
+   `--trace` : environnement, sorties et fichiers écrits par le CLI.
 4. **Fais passer ce test** avec le changement le plus simple qui implémente le
    comportement en général. Relis le `name` du test et la `description` du
    fichier : ils disent l'intention.

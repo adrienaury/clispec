@@ -53,6 +53,7 @@ comportement du CLI testé, lors d'une exécution ?**
 clispec validate spec/                         # vérifie le format des fichiers
 clispec run spec/ --cli target/debug/wcl       # exécute tous les tests, dans l'ordre des chemins
 clispec next spec/ --cli target/debug/wcl      # affiche seulement le prochain test à faire passer
+clispec next spec/ --cli target/debug/wcl --trace   # le même, avec le détail de son exécution
 clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus laissés vides
 clispec run spec/ --cli target/debug/wcl --runs 10   # relance chaque test 10 fois
 clispec run spec/ --cli target/debug/wcl --junit rapport.xml   # rapport JUnit pour la CI
@@ -138,6 +139,12 @@ Un test échoue si une seule exécution échoue, et le rapport l'indique
 (« instable : échoue 4 fois sur 20 exécutions »). Un test instable révèle une
 spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.
 
+Un échec montre aussi les 10 dernières lignes des sorties que le test ne vérifie
+pas : c'est souvent là que se trouve la cause. `--trace`, avec `run` ou `next`,
+détaille l'exécution : environnement, code retour, sorties, et liste des fichiers
+du répertoire du test. Tout affichage est borné, car une sortie peut être énorme ;
+un fichier n'est montré que par son diff avec l'attendu.
+
 | Code de sortie | `validate` | `run`, `next` | `fill` |
 |---|---|---|---|
 | 0 | fichiers valides | tous les tests passent | tout est rempli, ou rien à remplir |
@@ -154,7 +161,7 @@ Les binaires (Linux x86_64 et aarch64, Windows) sont publiés dans les
 GitLab ou Jenkins savent afficher.
 
 `clispec run --summary resume.md` ajoute à la fin du fichier un résumé Markdown :
-un tableau par spec, puis chaque échec avec sa commande et son diff. Sur GitHub
+un tableau par spec, puis chaque échec avec sa commande, son diff et l'extrait des sorties non vérifiées. Sur GitHub
 Actions, avec `--summary "$GITHUB_STEP_SUMMARY"`, il s'affiche sur la page du job.
 
 Sur GitHub Actions, l'action du dépôt télécharge le binaire de clispec, vérifie

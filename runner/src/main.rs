@@ -1,6 +1,7 @@
 //! `clispec` : exécute des spécifications comportementales de CLI écrites en YAML.
 
 mod check;
+mod context;
 mod exec;
 mod fill;
 mod junit;
@@ -21,6 +22,9 @@ use crate::spec::{Boundary, Spec};
 
 /// Extension des fichiers de spec.
 const EXTENSION: &str = ".clispec.yaml";
+
+/// Délai maximal d'une exécution, en secondes.
+const DEFAULT_TIMEOUT: u64 = 10;
 
 /// Codes de sortie.
 const OK: u8 = 0;
@@ -47,7 +51,7 @@ enum Command {
     /// Exécute tous les tests, dans l'ordre des chemins.
     Run(RunCommand),
     /// Affiche uniquement le premier test en échec : la prochaine chose à implémenter.
-    Next(RunArgs),
+    Next(NextCommand),
     /// Écrit dans les specs les sorties des attendus `stdout:` ou `stderr:` laissés vides.
     Fill(RunArgs),
 }
@@ -58,6 +62,8 @@ struct RunCommand {
     args: RunArgs,
     #[command(flatten)]
     strict: StrictArgs,
+    #[command(flatten)]
+    trace: TraceArgs,
     /// Écrit aussi un rapport JUnit XML dans ce fichier (pour la CI).
     #[arg(long, value_name = "FICHIER")]
     junit: Option<PathBuf>,
@@ -65,6 +71,22 @@ struct RunCommand {
     /// (par exemple `$GITHUB_STEP_SUMMARY` sur GitHub Actions).
     #[arg(long, value_name = "FICHIER")]
     summary: Option<PathBuf>,
+}
+
+#[derive(Args)]
+struct NextCommand {
+    #[command(flatten)]
+    args: RunArgs,
+    #[command(flatten)]
+    trace: TraceArgs,
+}
+
+#[derive(Args, Default, Clone, Copy)]
+struct TraceArgs {
+    /// Détaille chaque échec : environnement, sorties et liste des fichiers.
+    /// Une sortie très longue est tronquée.
+    #[arg(long)]
+    trace: bool,
 }
 
 #[derive(Args, Default)]
@@ -108,7 +130,7 @@ struct RunArgs {
     #[arg(long, value_name = "CLI")]
     cli: PathBuf,
     /// Délai maximal d'une exécution, en secondes.
-    #[arg(long, default_value_t = 10, value_name = "SECONDES")]
+    #[arg(long, default_value_t = DEFAULT_TIMEOUT, value_name = "SECONDES")]
     timeout: u64,
     /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
     /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
@@ -127,11 +149,12 @@ fn main() -> ExitCode {
                 junit: cmd.junit.as_deref(),
                 summary: cmd.summary.as_deref(),
             };
-            run(&cmd.args, &cmd.strict, false, &reports, &style)
+            run(&cmd.args, &cmd.strict, cmd.trace, false, &reports, &style)
         }
-        Command::Next(args) => run(
-            &args,
+        Command::Next(cmd) => run(
+            &cmd.args,
             &StrictArgs::default(),
+            cmd.trace,
             true,
             &Reports::default(),
             &style,
@@ -177,6 +200,7 @@ fn prepare(
     let options = exec::Options {
         cli,
         timeout: Duration::from_secs(args.timeout),
+        list_files: false,
     };
     Ok((specs, options))
 }
@@ -191,18 +215,21 @@ struct Reports<'a> {
 fn run(
     args: &RunArgs,
     strict: &StrictArgs,
+    TraceArgs { trace }: TraceArgs,
     stop_at_first: bool,
     reports: &Reports,
     style: &Style,
 ) -> u8 {
-    let (specs, options) = match prepare(args, strict, style) {
+    let (specs, mut options) = match prepare(args, strict, style) {
         Ok(prepared) => prepared,
         Err(code) => return code,
     };
+    options.list_files = trace;
 
     let total: usize = specs.iter().map(|(_, spec)| spec.tests.len()).sum();
     let mut counts = Counts::default();
     let mut suites = Vec::new();
+    let mut first_failure = None;
     for (path, spec) in &specs {
         if !stop_at_first {
             println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
@@ -210,13 +237,18 @@ fn run(
         let mut cases = Vec::new();
         for test in &spec.tests {
             let start = std::time::Instant::now();
-            let verdict = judge(test, &options, args.runs);
+            let (verdict, outcome) = judge(test, &options, args.runs);
+            let context = outcome
+                .as_ref()
+                .map(|outcome| context::unchecked_outputs(test, outcome))
+                .unwrap_or_default();
             if reports.junit.is_some() || reports.summary.is_some() {
                 cases.push(junit::Case {
                     name: test.name.clone(),
                     command: command_line(&options, test),
                     seconds: start.elapsed().as_secs_f64(),
                     verdict: verdict.clone(),
+                    context: context.clone(),
                 });
             }
             match verdict {
@@ -239,6 +271,7 @@ fn run(
                 }
                 Verdict::Fail(failures) => {
                     counts.failed += 1;
+                    first_failure.get_or_insert(path);
                     if stop_at_first {
                         println!("Prochain test à faire passer :\n");
                         println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
@@ -248,16 +281,25 @@ fn run(
                         "      {}",
                         style.dim(&format!("$ {}", command_line(&options, test)))
                     );
-                    for failure in failures {
-                        for line in failure.lines() {
-                            println!("      {line}");
-                        }
+                    let details = match &outcome {
+                        Some(outcome) if trace => context::trace(test, &options.cli, outcome),
+                        _ => context,
+                    };
+                    for line in failures
+                        .iter()
+                        .chain(&details)
+                        .flat_map(|text| text.lines())
+                    {
+                        println!("      {line}");
                     }
                     if stop_at_first {
                         println!(
                             "\n{} test(s) passent avant celui-ci, sur {total}.",
                             counts.passed + counts.pending
                         );
+                        if !trace {
+                            suggest_trace(args, path);
+                        }
                         return FAILED;
                     }
                 }
@@ -293,7 +335,35 @@ fn run(
     if let Some(line) = derogations(&specs) {
         println!("{line}");
     }
-    if counts.failed > 0 { FAILED } else { OK }
+    if let Some(path) = first_failure {
+        if !trace {
+            suggest_trace(args, path);
+        }
+        return FAILED;
+    }
+    OK
+}
+
+/// Indique sur stderr, hors du rapport, comment détailler le premier échec :
+/// c'est celui que `next` trouve dans ce fichier.
+fn suggest_trace(args: &RunArgs, path: &Path) {
+    let mut words = vec![
+        "clispec".to_owned(),
+        "next".into(),
+        path.display().to_string(),
+        "--cli".into(),
+        args.cli.display().to_string(),
+    ];
+    if args.timeout != DEFAULT_TIMEOUT {
+        words.extend(["--timeout".into(), args.timeout.to_string()]);
+    }
+    if let Some(runs) = args.runs {
+        words.extend(["--runs".into(), runs.to_string()]);
+    }
+    words.push("--trace".into());
+    let command =
+        shlex::try_join(words.iter().map(String::as_str)).unwrap_or_else(|_| words.join(" "));
+    eprintln!("Pour détailler le premier échec : {command}");
 }
 
 /// Bilan des dérogations : une par test et par frontière non contrôlée ; `None` sans dérogation.
@@ -437,28 +507,38 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
 /// seulement si `--runs` est demandé). Les variables sans `varies` doivent
 /// garder la valeur de la première exécution réussie.
-fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Verdict {
+///
+/// Renvoie aussi, pour un échec, l'exécution qu'il décrit.
+fn judge(
+    test: &spec::Test,
+    options: &exec::Options,
+    requested: Option<u32>,
+) -> (Verdict, Option<exec::Outcome>) {
     let runs = runs_for(test, requested);
     let mut first_failure = None;
     let mut failed = 0;
     let mut pending = None;
     let mut reference: Option<Observed> = None;
     let mut unstable = None;
+    let mut shown = None;
     for run in 1..=runs {
-        let (verdict, observed) = match exec::run(test, options) {
+        let (verdict, observed, outcome) = match exec::run(test, options) {
             Ok(outcome) => {
                 let (verdict, mut bindings) = check::verdict(&test.then, &outcome);
                 for value in bindings.values_mut() {
                     *value = outcome.without_dir_name(value);
                 }
-                (verdict, Observed { run, bindings })
+                (verdict, Observed { run, bindings }, Some(outcome))
             }
-            Err(e) => (Verdict::Fail(vec![e]), Observed::default()),
+            Err(e) => (Verdict::Fail(vec![e]), Observed::default(), None),
         };
         match verdict {
             Verdict::Fail(failures) => {
                 failed += 1;
-                first_failure.get_or_insert(failures);
+                if first_failure.is_none() {
+                    first_failure = Some(failures);
+                    shown = outcome;
+                }
                 continue;
             }
             Verdict::Pending(channels) => pending = Some(channels),
@@ -468,11 +548,14 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
             None => reference = Some(observed),
             Some(first) if unstable.is_none() => {
                 unstable = changed(test, first, &observed);
+                if unstable.is_some() && first_failure.is_none() {
+                    shown = outcome;
+                }
             }
             Some(_) => {}
         }
     }
-    match (first_failure, unstable, pending) {
+    let verdict = match (first_failure, unstable, pending) {
         (Some(mut failures), unstable, _) => {
             if failed < runs {
                 failures.insert(
@@ -488,7 +571,8 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
         (None, Some(unstable), _) => Verdict::Fail(vec![unstable]),
         (None, None, Some(channels)) => Verdict::Pending(channels),
         (None, None, None) => Verdict::Pass,
-    }
+    };
+    (verdict, shown)
 }
 
 /// Ce qu'on compare d'une exécution à l'autre.
@@ -508,6 +592,7 @@ fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<Stri
         .find_map(|(name, _)| {
             let (a, b) = (first.bindings.get(name)?, other.bindings.get(name)?);
             (a != b).then(|| {
+                let (a, b) = (context::clip_value(a), context::clip_value(b));
                 format!(
                     "valeur instable : « {name} » vaut « {a} » à l'exécution {first_run}, \
                      « {b} » à l'exécution {run} \
