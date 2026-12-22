@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "clispec",
-  "description": "Spécification comportementale d'un CLI : état initial, commande, attendus.",
+  "description": "Behavioral specification of a CLI: initial state, command, expectations.",
   "type": "object",
   "required": ["name", "tests"],
   "additionalProperties": false,
   "properties": {
-    "name": { "type": "string", "minLength": 1, "description": "Nom de la spec." },
-    "description": { "type": "string", "description": "Ce sur quoi se concentre cette spec." },
+    "name": { "type": "string", "minLength": 1, "description": "Name of the spec." },
+    "description": { "type": "string", "description": "What this spec focuses on." },
     "tests": {
       "type": "array",
       "minItems": 1,
-      "description": "Tests, du plus simple au plus complexe.",
+      "description": "Tests, from the simplest to the most complex.",
       "items": { "$ref": "#/$defs/test" }
     }
   },
@@ -21,11 +21,11 @@
       "required": ["name"],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "minLength": 1, "description": "Comportement décrit." },
+        "name": { "type": "string", "minLength": 1, "description": "Behavior described." },
         "given": { "$ref": "#/$defs/given" },
         "when": {
           "type": "array",
-          "description": "Arguments passés au CLI testé, un élément par argument. Absent : aucun argument.",
+          "description": "Arguments passed to the CLI under test, one item per argument. If omitted: no arguments.",
           "items": { "type": "string" }
         },
         "then": { "$ref": "#/$defs/then" }
@@ -35,30 +35,30 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stdin": { "type": "string", "description": "Entrée standard." },
+        "stdin": { "type": "string", "description": "Standard input." },
         "files": {
           "type": "object",
-          "description": "Fichiers présents avant l'exécution : chemin relatif -> contenu.",
+          "description": "Files present before the run: relative path -> content.",
           "additionalProperties": { "type": "string" }
         },
         "env": {
           "type": "object",
-          "description": "Variables d'environnement : les seules que reçoit le CLI testé, rien n'est hérité de l'hôte.",
+          "description": "Environment variables: the only ones the CLI under test receives, nothing is inherited from the host.",
           "additionalProperties": { "type": ["string", "number", "boolean"] }
         },
         "uncontrolled": {
           "type": "object",
-          "description": "Frontières que given ne contrôle pas : nom -> raison. Chaque entrée est une dérogation, comptée dans le rapport.",
+          "description": "Boundaries that given does not control: name -> reason. Each entry is an exception, counted in the report.",
           "minProperties": 1,
           "additionalProperties": false,
           "properties": {
             "random": {
               "$ref": "#/$defs/reason",
-              "description": "Aléa sans graine : pourquoi la spec n'exige pas de graine."
+              "description": "Unseeded randomness: why the spec does not require a seed."
             },
             "clock": {
               "$ref": "#/$defs/reason",
-              "description": "Horloge : pourquoi la spec n'exige pas que l'heure soit une entrée."
+              "description": "Clock: why the spec does not require time to be an input."
             }
           }
         }
@@ -70,10 +70,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "exit": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Code retour." },
+        "exit": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Exit code." },
         "vars": {
           "type": "object",
-          "description": "Variables des modèles (`template`) : nom -> domaine. Une variable a une seule valeur dans tout le test.",
+          "description": "Variables of the templates (`template`): name -> domain. A variable has a single value throughout the test.",
           "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
           "additionalProperties": { "$ref": "#/$defs/var" }
         },
@@ -81,7 +81,7 @@
         "stderr": { "$ref": "#/$defs/expectedOutput" },
         "files": {
           "type": "object",
-          "description": "Fichiers après l'exécution : chemin -> contenu attendu, ou null s'il ne doit pas exister.",
+          "description": "Files after the run: path -> expected content, or null if the file must not exist.",
           "additionalProperties": {
             "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }]
           }
@@ -89,17 +89,17 @@
       }
     },
     "expectedOutput": {
-      "description": "Texte attendu. null : à remplir par `clispec fill`.",
+      "description": "Expected text. null: to be filled by `clispec fill`.",
       "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }]
     },
     "text": {
       "oneOf": [
-        { "type": "string", "description": "Égalité exacte." },
+        { "type": "string", "description": "Exact match." },
         {
           "type": "object",
           "required": ["template"],
           "additionalProperties": false,
-          "description": "Identique au modèle, aux variables {{nom}} près (déclarées dans then.vars).",
+          "description": "Identical to the template, except for the {{name}} variables (declared in then.vars).",
           "properties": { "template": { "type": "string" } }
         }
       ]
@@ -112,11 +112,11 @@
         "regex": {
           "type": "string",
           "format": "regex",
-          "description": "Domaine de la variable : expression qui doit correspondre à la valeur entière."
+          "description": "Domain of the variable: an expression that must match the whole value."
         },
         "varies": {
           "type": ["string", "array"],
-          "description": "Frontière, ou liste de frontières, dont dépend la valeur : elle peut alors changer d'une exécution à l'autre (par défaut, elle est stable). Chacune est déclarée dans given.uncontrolled.",
+          "description": "Boundary, or list of boundaries, the value depends on: it may then change from one run to the next (by default, it is stable). Each one is declared in given.uncontrolled.",
           "if": { "type": "string" },
           "then": { "$ref": "#/$defs/boundary" },
           "items": { "$ref": "#/$defs/boundary" },
@@ -125,7 +125,7 @@
         },
         "distinct": {
           "type": "boolean",
-          "description": "La valeur diffère de celle de toute autre variable distinct du test."
+          "description": "The value differs from that of every other distinct variable in the test."
         }
       }
     }

@@ -30,7 +30,7 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   - name: seule la forme {{identifiant}} est une variable
     given:
@@ -51,7 +51,7 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   - name: un écart de forme est montré en diff, sans les lignes qui correspondent
     given:
@@ -77,15 +77,15 @@ tests:
               $ cli-factice --stdout 'Marcel
         autre
         '
-              stdout : ne correspond pas au modèle
-              --- modèle
-              +++ obtenu
+              stdout: does not match the template
+              --- template
+              +++ actual
               @@ -1,2 +1,2 @@
                Marcel
               -fin
               +autre
 
-        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+        0 passed, 1 failed, 0 to fill, 1 total
 
   - name: une variable qui prend deux valeurs est signalée avec ses emplacements
     given:
@@ -110,9 +110,9 @@ tests:
               $ cli-factice --stdout 'Marcel
         ' --write cache.txt 'Toto=Mathieu
         '
-              variables incohérentes : « toto » vaut « Marcel » (stdout, ligne 1), mais « Mathieu » (fichier cache.txt, ligne 1)
+              inconsistent variables: `toto` is "Marcel" (stdout, line 1) but "Mathieu" (file cache.txt, line 1)
 
-        0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+        0 passed, 1 failed, 0 to fill, 1 total
 
   - name: deux variables peuvent avoir la même valeur, sauf si elles sont distinct
     given:
@@ -143,9 +143,9 @@ tests:
           ✗ distinct
               $ cli-factice --stdout 'a a
         '
-              variables incohérentes : « i » (stdout, ligne 1) et « j » (stdout, ligne 1) valent toutes deux « a », alors qu'elles sont déclarées distinct
+              inconsistent variables: `i` (stdout, line 1) and `j` (stdout, line 1) are both "a", but they are declared distinct
 
-        1 réussi(s), 1 échoué(s), 0 à remplir, sur 2
+        1 passed, 1 failed, 0 to fill, 2 total
 
   - name: une valeur qui change d'une exécution à l'autre échoue, même sans --runs
     given:
@@ -171,9 +171,9 @@ tests:
           a.clispec.yaml — a
             ✗ t
                 $ cli-factice --stdout 'id=' --random
-                valeur instable : « id » vaut « {{a}} » à l'exécution 1, « {{b}} » à l'exécution 2 (rends cette sortie déterministe ; si elle dépend de l'aléa ou de l'horloge, contrôle-les par une entrée, ou déclare-les dans given.uncontrolled et cite-les avec varies)
+                unstable value: `id` is "{{a}}" in run 1, "{{b}}" in run 2 (make this output deterministic; if it depends on randomness or the clock, control them with an input, or declare them in given.uncontrolled and reference them with varies)
 
-          0 réussi(s), 1 échoué(s), 0 à remplir, sur 1
+          0 passed, 1 failed, 0 to fill, 1 total
 
   - name: --runs 1 n'empêche pas de vérifier la stabilité
     given:
@@ -216,8 +216,8 @@ tests:
         a.clispec.yaml — a
           ✓ t
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
-        Dérogations : 1 (random : 1)
+        1 passed, 0 failed, 0 to fill, 1 total
+        Uncontrolled boundaries: 1 (random: 1)
 
   - name: une variable non déclarée ou inutilisée rend la spec invalide
     given:
@@ -236,9 +236,9 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/stdout/template : variable {{oubliee}} non déclarée dans then.vars
-            /tests/0/then/vars/inutile : variable utilisée dans aucun template
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/then/stdout/template: variable {{oubliee}} is not declared in then.vars
+            /tests/0/then/vars/inutile: variable not used in any template
+        1 of 1 file invalid
 
   - name: une variable a toujours un domaine
     given:
@@ -256,8 +256,8 @@ tests:
       exit: 1
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/vars/p : "regex" is a required property
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/then/vars/p: "regex" is a required property
+        1 of 1 file invalid
 
   - name: fill ne touche pas aux modèles
     given:
@@ -275,6 +275,6 @@ tests:
     then:
       exit: 0
       stdout: |
-        Aucun attendu à remplir.
+        Nothing to fill.
       files:
         a.clispec.yaml: *modele

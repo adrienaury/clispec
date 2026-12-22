@@ -37,8 +37,8 @@ tests:
           ✓ jeton
           ✓ ulid
 
-        2 réussi(s), 0 échoué(s), 0 à remplir, sur 2
-        Dérogations : 3 (random : 2, clock : 1)
+        2 passed, 0 failed, 0 to fill, 2 total
+        Uncontrolled boundaries: 3 (random: 2, clock: 1)
       stderr: ""
 
   - name: validate compte aussi les dérogations
@@ -49,8 +49,8 @@ tests:
     then:
       exit: 0
       stdout: |
-        1 fichier(s) valide(s)
-        Dérogations : 3 (random : 2, clock : 1)
+        1 valid file
+        Uncontrolled boundaries: 3 (random: 2, clock: 1)
       stderr: ""
 
   - name: une frontière citée mais non déclarée, ou déclarée mais inutile, rend la spec invalide
@@ -72,9 +72,9 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/vars/id/varies : frontière « random » non déclarée dans given.uncontrolled
-            /tests/0/given/uncontrolled/clock : frontière citée par aucune variable (varies)
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/then/vars/id/varies: boundary `random` is not declared in given.uncontrolled
+            /tests/0/given/uncontrolled/clock: boundary not referenced by any variable (varies)
+        1 of 1 file invalid
 
   - name: la liste des frontières est fermée
     given:
@@ -90,8 +90,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/given/uncontrolled : Additional properties are not allowed ('host' was unexpected)
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/given/uncontrolled: Additional properties are not allowed ('host' was unexpected)
+        1 of 1 file invalid
 
   - name: la raison est obligatoire
     given:
@@ -107,8 +107,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/given/uncontrolled/random : " " does not match "\S"
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/given/uncontrolled/random: " " does not match "\S"
+        1 of 1 file invalid
 
   - name: "varies: true ne dit pas de quelle frontière la valeur dépend"
     given:
@@ -127,8 +127,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/vars/id/varies : true is not of types "string", "array"
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/then/vars/id/varies: true is not of types "string", "array"
+        1 of 1 file invalid
 
   - name: --strict refuse les dérogations, sans exécuter de test
     given:
@@ -140,10 +140,10 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/given/uncontrolled/random : dérogation refusée par --strict (raison : jeton de sécurité : une graine serait une faille)
-            /tests/1/given/uncontrolled/random : dérogation refusée par --strict (raison : identifiant unique)
-            /tests/1/given/uncontrolled/clock : dérogation refusée par --strict (raison : identifiant ordonné par date)
-        1 fichier(s) invalide(s) : aucun test exécuté
+            /tests/0/given/uncontrolled/random: refused by --strict (reason: jeton de sécurité : une graine serait une faille)
+            /tests/1/given/uncontrolled/random: refused by --strict (reason: identifiant unique)
+            /tests/1/given/uncontrolled/clock: refused by --strict (reason: identifiant ordonné par date)
+        1 invalid file: no test was run
 
   - name: --allow admet une frontière malgré --strict
     given:
@@ -155,8 +155,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/1/given/uncontrolled/clock : dérogation refusée par --strict (raison : identifiant ordonné par date)
-        1 fichier(s) invalide(s) sur 1
+            /tests/1/given/uncontrolled/clock: refused by --strict (reason: identifiant ordonné par date)
+        1 of 1 file invalid
 
   - name: --allow est répétable
     given:
@@ -166,8 +166,8 @@ tests:
     then:
       exit: 0
       stdout: |
-        1 fichier(s) valide(s)
-        Dérogations : 3 (random : 2, clock : 1)
+        1 valid file
+        Uncontrolled boundaries: 3 (random: 2, clock: 1)
       stderr: ""
 
   - name: --allow n'a de sens qu'avec --strict
@@ -185,7 +185,7 @@ tests:
           error: the following required arguments were not provided:
             --strict
 
-          Usage: {{clispec}} validate --strict --allow <FRONTIÈRE> [PATHS]...
+          Usage: {{clispec}} validate --strict --allow <BOUNDARY> [PATHS]...
 
           For more information, try '--help'.
 
@@ -208,7 +208,7 @@ tests:
         a.clispec.yaml — a
           ✓ variable
 
-        1 réussi(s), 0 échoué(s), 0 à remplir, sur 1
+        1 passed, 0 failed, 0 to fill, 1 total
 
   - name: le résumé Markdown compte les dérogations
     given:
@@ -219,11 +219,11 @@ tests:
       exit: 0
       files:
         resume.md: |+
-          ### ✅ clispec : 2 réussi(s), 0 échoué(s), 0 à remplir, sur 2
+          ### ✅ clispec: 2 passed, 0 failed, 0 to fill, 2 total
 
-          | Spec | Réussis | Échoués | À remplir |
+          | Spec | Passed | Failed | To fill |
           |---|---:|---:|---:|
           | ✅ `a.clispec.yaml` — a | 2 | 0 | 0 |
 
-          Dérogations : 3 (random : 2, clock : 1)
+          Uncontrolled boundaries: 3 (random: 2, clock: 1)
 

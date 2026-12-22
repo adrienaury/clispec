@@ -42,6 +42,10 @@ piloté par ses arguments : `--stdout TEXTE`, `--exit CODE`, `--write CHEMIN
 TEXTE`, `--env`, `--random`, `--sleep`… Il est compilé avec le reste mais
 n'est ni empaqueté ni publié.
 
+Tout ce que clispec affiche est en anglais (messages, aide, rapports,
+descriptions du JSON Schema et de l'action) ; la documentation et les
+commentaires du code sont en français.
+
 Aucun `PATH` n'est transmis aux tests, et le chemin de `cli-factice` dépend de
 la machine : les specs écrivent `__CLI_FACTICE__`, que le harnais
 (`runner/tests/specs.rs`) remplace par ce chemin dans une copie des fichiers.

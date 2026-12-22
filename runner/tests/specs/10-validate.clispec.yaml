@@ -12,7 +12,7 @@ tests:
     then:
       exit: 0
       stdout: |
-        1 fichier(s) valide(s)
+        1 valid file
 
   - name: un mot-clé inconnu est signalé avec son emplacement
     given:
@@ -28,8 +28,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0 : Additional properties are not allowed ('expect' was unexpected)
-        1 fichier(s) invalide(s) sur 1
+            /tests/0: Additional properties are not allowed ('expect' was unexpected)
+        1 of 1 file invalid
 
   - name: les fichiers sont cherchés dans les sous-dossiers, sauf les dossiers cachés
     given:
@@ -42,7 +42,7 @@ tests:
     then:
       exit: 0
       stdout: |
-        2 fichier(s) valide(s)
+        2 valid files
 
   - name: yes et on restent des textes (YAML 1.2)
     given:
@@ -62,7 +62,7 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            YAML invalide : error: line 2 column 1: duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable
+            invalid YAML: error: line 2 column 1: duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable
          --> <input>:2:1
           |
         1 | name: a
@@ -71,7 +71,7 @@ tests:
         3 | tests:
         4 |   - name: t
           |
-        1 fichier(s) invalide(s) sur 1
+        1 of 1 file invalid
 
   - name: regex n'est pas un attendu, l'erreur montre le modèle équivalent
     given:
@@ -88,8 +88,8 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/stdout : regex n'est pas un attendu : nomme la partie variable dans then.vars et écris la sortie avec template, par exemple vars: { version: { regex: '[0-9.]+' } } et stdout: { template: "outil {{version}}\n" }
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/then/stdout: regex is not an expectation: name the variable part in then.vars and write the output with template, for example vars: { version: { regex: '[0-9.]+' } } and stdout: { template: "tool {{version}}\n" }
+        1 of 1 file invalid
 
   - name: contains n'est pas un attendu, l'erreur demande si la sortie fait partie du contrat
     given:
@@ -106,5 +106,5 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/stderr : contains n'est pas un attendu : si cette sortie fait partie du contrat, écris-la en entier (texte exact, ou template dont chaque partie libre est une variable) ; sinon, retire-la de then
-        1 fichier(s) invalide(s) sur 1
+            /tests/0/then/stderr: contains is not an expectation: if this output is part of the contract, write it in full (exact text, or a template where each free part is a variable); otherwise, remove it from then
+        1 of 1 file invalid

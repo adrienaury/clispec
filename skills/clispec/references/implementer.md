@@ -52,7 +52,7 @@ La spec fait foi. Ces règles en découlent :
    fichier : ils disent l'intention.
 5. **Recompile et relance** `clispec next`. Si un test déjà vert repasse au
    rouge, corrige la régression avant d'avancer.
-6. **Recommence** jusqu'à « Tous les tests passent ».
+6. **Recommence** jusqu'à `All tests pass`.
 7. **Vérifie la stabilité** : `clispec run spec/ --cli <binaire> --runs 5`
    (si `clispec run --help` ne la connaît pas, relance `clispec run` plusieurs fois). Un
    test instable signale un comportement non déterministe (ordre d'itération,
@@ -66,19 +66,20 @@ Refactore quand le code le demande, toujours avec les specs vertes avant et apr�
 ```
   ✗ un fichier absent est signalé
       $ outil -c absent.yml
-      exit : attendu 1, obtenu 0
-      stderr : devrait contenir « absent.yml »
-        (sortie vide)
+      exit: expected 1, got 0
+      stderr (unchecked):
+        | warning: absent.yml ignored
 ```
 
-- `exit : attendu X, obtenu Y` : code retour.
-- `stdout : différent de l'attendu` suivi d'un diff (`-` attendu, `+` obtenu) :
+- `exit: expected X, got Y` : code retour.
+- `stderr (unchecked):` : fin d'une sortie que le test ne vérifie pas ; la cause
+  y est souvent.
+- `stdout: differs from expected` suivi d'un diff (`-` attendu, `+` obtenu) :
   attention aux retours à la ligne (« No newline at end of file »).
-- `fichier F : absent` / `ne devrait pas exister` / diff : fichiers en sortie.
-- `impossible de lancer` : le binaire passé à `--cli` est introuvable.
-- `délai dépassé` : le CLI attend probablement sur stdin ou boucle.
-
-- `la sortie change d'une exécution à l'autre` : le CLI dépend de l'horloge, d'un
+- `file F: missing` / `should not exist` / diff : fichiers en sortie.
+- `cannot run` : le binaire passé à `--cli` est introuvable.
+- `timed out` : le CLI attend probablement sur stdin ou boucle.
+- `unstable value` : le CLI dépend de l'horloge, d'un
   aléa ou d'un ordre d'itération que la spec ne déclare pas. Rends la sortie
   déterministe, ou pose la question ; n'ajoute pas la dérogation toi-même.
 

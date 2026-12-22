@@ -22,7 +22,7 @@ pub enum Verdict {
 pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
     // Un CLI arrêté en route n'a rien fini : comparer ses sorties égarerait.
     if let Some(timeout) = outcome.timeout {
-        let failure = format!("délai dépassé ({} s), processus arrêté", timeout.as_secs());
+        let failure = format!("timed out ({} s), process killed", timeout.as_secs());
         return (Verdict::Fail(vec![failure]), Bindings::new());
     }
 
@@ -36,9 +36,9 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
     {
         let got = match outcome.code {
             Some(code) => code.to_string(),
-            None => "aucun (processus tué par un signal)".into(),
+            None => "none (killed by a signal)".into(),
         };
-        failures.push(format!("exit : attendu {expected}, obtenu {got}"));
+        failures.push(format!("exit: expected {expected}, got {got}"));
     }
 
     for (channel, expected, actual) in [
@@ -55,7 +55,7 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
             }),
             Some(Some(text)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(actual)) {
-                    failures.push(format!("{channel} : {message}"));
+                    failures.push(format!("{channel}: {message}"));
                 }
             }
         }
@@ -65,23 +65,23 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
         let actual = outcome.files.get(name).unwrap_or(&FileState::Absent);
         match (expected, actual) {
             (_, FileState::Outside) => failures.push(format!(
-                "fichier {name} : lien qui sort du répertoire du test, non lu"
+                "file {name}: link that leaves the test directory, not read"
             )),
             (None, FileState::Absent) => {}
             (None, FileState::Content(_)) => {
-                failures.push(format!("fichier {name} : ne devrait pas exister"))
+                failures.push(format!("file {name}: should not exist"))
             }
-            (Some(_), FileState::Absent) => failures.push(format!("fichier {name} : absent")),
+            (Some(_), FileState::Absent) => failures.push(format!("file {name}: missing")),
             (Some(Text::Template { template }), FileState::Content(content)) => {
                 templates.push(template::Output {
-                    label: format!("fichier {name}"),
+                    label: format!("file {name}"),
                     template,
                     text: String::from_utf8_lossy(content).into_owned(),
                 })
             }
             (Some(text), FileState::Content(content)) => {
                 if let Some(message) = compare(text, &String::from_utf8_lossy(content)) {
-                    failures.push(format!("fichier {name} : {message}"));
+                    failures.push(format!("file {name}: {message}"));
                 }
             }
         }
@@ -93,22 +93,21 @@ pub fn verdict(then: &Then, outcome: &Outcome) -> (Verdict, Bindings) {
         match template::check(&outputs, &then.vars) {
             Ok(found) => bindings = found,
             Err(Mismatch::Shape { output, expected }) => failures.push(format!(
-                "{} : {}",
+                "{}: {}",
                 outputs[output].label,
                 diff_with(
-                    "ne correspond pas au modèle",
-                    "modèle",
+                    "does not match the template",
+                    "template",
                     &expected,
-                    "obtenu",
+                    "actual",
                     &outputs[output].text
                 )
             )),
             Err(Mismatch::Conflict(message)) => {
-                failures.push(format!("variables incohérentes : {message}"))
+                failures.push(format!("inconsistent variables: {message}"))
             }
             Err(Mismatch::TooComplex) => failures.push(
-                "modèles trop ambigus pour être comparés : précise les domaines des variables"
-                    .into(),
+                "templates too ambiguous to compare: narrow the domains of the variables".into(),
             ),
         }
     }
@@ -128,23 +127,23 @@ pub fn compare(expected: &Text, actual: &str) -> Option<String> {
     match expected {
         Text::Exact(expected) if expected == actual => None,
         Text::Exact(expected) => Some(diff(expected, actual)),
-        Text::Template { .. } => Some("modèle comparé hors de son test".into()),
+        Text::Template { .. } => Some("template compared outside its test".into()),
     }
 }
 
 fn diff(expected: &str, actual: &str) -> String {
     diff_with(
-        "différent de l'attendu",
-        "attendu",
+        "differs from expected",
+        "expected",
         expected,
-        "obtenu",
+        "actual",
         actual,
     )
 }
 
 fn diff_with(title: &str, old_label: &str, old: &str, new_label: &str, new: &str) -> String {
     if new.contains('\0') {
-        return format!("{title} (contenu binaire, diff non affiché)");
+        return format!("{title} (binary content, diff not shown)");
     }
     let diff = TextDiff::from_lines(old, new);
     let body = diff
@@ -180,7 +179,7 @@ mod tests {
     fn binary_content_is_not_shown() {
         assert_eq!(
             compare(&exact("a\n"), "a\0b").unwrap(),
-            "différent de l'attendu (contenu binaire, diff non affiché)"
+            "differs from expected (binary content, diff not shown)"
         );
     }
 
@@ -270,7 +269,7 @@ mod tests {
             panic!("échec attendu");
         };
         assert!(
-            failures[0].contains("variables incohérentes"),
+            failures[0].contains("inconsistent variables"),
             "{failures:?}"
         );
     }

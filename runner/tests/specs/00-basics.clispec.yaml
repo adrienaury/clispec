@@ -18,15 +18,15 @@ tests:
         clispec: { regex: 'clispec(\.exe)?' }
       stderr:
         template: |
-          Exécute des spécifications comportementales de CLI
+          Runs behavioral specifications of command-line tools
 
           Usage: {{clispec}} <COMMAND>
 
           Commands:
-            validate  Vérifie que les fichiers de spec respectent le format
-            run       Exécute tous les tests, dans l'ordre des chemins
-            next      Affiche uniquement le premier test en échec : la prochaine chose à implémenter
-            fill      Écrit dans les specs les sorties des attendus `stdout:` ou `stderr:` laissés vides
+            validate  Check that spec files are well-formed
+            run       Run all tests, in path order
+            next      Show only the first failing test: the next thing to implement
+            fill      Write actual output into the specs where `stdout:` or `stderr:` is left empty
             help      Print this message or the help of the given subcommand(s)
 
           Options:
@@ -39,11 +39,11 @@ tests:
       exit: 2
       stdout: ""
       stderr: |
-        erreur : aucun fichier *.clispec.yaml trouvé
+        error: no *.clispec.yaml file found
 
   - name: chemin introuvable
     when: [validate, absent]
     then:
       exit: 2
       stderr: |
-        erreur : absent : introuvable
+        error: absent: not found
