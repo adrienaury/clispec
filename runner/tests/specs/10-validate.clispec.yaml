@@ -28,7 +28,7 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0: Additional properties are not allowed ('expect' was unexpected)
+            /tests/0: unknown keyword `expect`; allowed here: `given`, `name`, `then`, `when`
         1 of 1 file invalid
 
   - name: les fichiers sont cherchés dans les sous-dossiers, sauf les dossiers cachés
@@ -62,15 +62,9 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            invalid YAML: error: line 2 column 1: duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable
-         --> <input>:2:1
-          |
-        1 | name: a
-        2 | name: b
-          | ^ duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable
-        3 | tests:
-        4 |   - name: t
-          |
+            invalid YAML at line 2, column 1: the key `name` is written twice
+              2 | name: b
+                | ^
         1 of 1 file invalid
 
   - name: regex n'est pas un attendu, l'erreur montre le modèle équivalent

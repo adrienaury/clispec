@@ -7,6 +7,8 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::messages;
+
 /// JSON Schema du format, partagé avec l'éditeur et les agents.
 const SCHEMA: &str = include_str!("../../schema/clispec.schema.json");
 
@@ -168,7 +170,7 @@ fn one_or_many<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Boundar
 
 /// Charge un fichier et renvoie la spec, ou la liste de ses erreurs.
 pub fn load(path: &Path) -> Result<Spec, Vec<String>> {
-    let text = std::fs::read_to_string(path).map_err(|e| vec![format!("cannot read: {e}")])?;
+    let text = messages::read_text(path).map_err(|e| vec![e])?;
     parse(&text)
 }
 
@@ -180,17 +182,16 @@ pub fn parse(text: &str) -> Result<Spec, Vec<String>> {
     options.strict_booleans = true;
     options.duplicate_keys = serde_saphyr::DuplicateKeyPolicy::Error;
     let value: Value = serde_saphyr::from_str_with_options(text, options)
-        .map_err(|e| vec![format!("invalid YAML: {e}")])?;
+        .map_err(|e| vec![messages::yaml(&e, text)])?;
 
     let errors: Vec<String> = validator()
         .iter_errors(&value)
-        .map(|e| {
+        .flat_map(|e| {
             let at = e.instance_path().to_string();
-            if let Some(message) = removed_expectation(&at, e.instance()) {
-                return format!("{at}: {message}");
+            match removed_expectation(&at, e.instance()) {
+                Some(message) => vec![format!("{at}: {message}")],
+                None => messages::schema(&e, schema()),
             }
-            let at = if at.is_empty() { "/".to_owned() } else { at };
-            format!("{at}: {e}")
         })
         .collect();
     if !errors.is_empty() {
@@ -206,12 +207,16 @@ pub fn parse(text: &str) -> Result<Spec, Vec<String>> {
     }
 }
 
+/// Le JSON Schema embarqué.
+pub fn schema() -> &'static Value {
+    static PARSED: OnceLock<Value> = OnceLock::new();
+    PARSED.get_or_init(|| serde_json::from_str(SCHEMA).expect("schéma JSON embarqué valide"))
+}
+
 fn validator() -> &'static jsonschema::Validator {
     static VALIDATOR: OnceLock<jsonschema::Validator> = OnceLock::new();
-    VALIDATOR.get_or_init(|| {
-        let schema: Value = serde_json::from_str(SCHEMA).expect("schéma JSON embarqué valide");
-        jsonschema::validator_for(&schema).expect("schéma embarqué compilable")
-    })
+    VALIDATOR
+        .get_or_init(|| jsonschema::validator_for(schema()).expect("schéma embarqué compilable"))
 }
 
 /// Règles que le JSON Schema n'exprime pas.
@@ -250,7 +255,8 @@ fn check(spec: &Spec) -> Vec<String> {
             }
             if let Err(e) = crate::template::domain(&var.regex) {
                 errors.push(format!(
-                    "{at}/then/vars/{name}/regex: invalid expression: {e}"
+                    "{at}/then/vars/{name}/regex: {}",
+                    messages::regex(&e)
                 ));
             }
             for boundary in &var.varies {

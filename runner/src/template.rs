@@ -61,7 +61,11 @@ pub fn names(template: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Domaine ancré d'une variable : l'expression doit couvrir toute la valeur.
+///
+/// L'expression est d'abord vérifiée seule : entourée, `a)|(b` serait acceptée
+/// et ne serait plus ancrée.
 pub fn domain(regex: &str) -> Result<Regex, regex::Error> {
+    Regex::new(regex)?;
     Regex::new(&format!(r"\A(?:{regex})\z"))
 }
 

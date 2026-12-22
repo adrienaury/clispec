@@ -106,6 +106,6 @@ tests:
     then:
       exit: 2
       stderr: |
-        error: invalid value '0' for '--runs <N>': 0 is not in 1..=4294967295
+        error: invalid value '0' for '--runs <N>': expected a whole number, 1 or more
 
         For more information, try '--help'.

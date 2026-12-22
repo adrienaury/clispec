@@ -256,7 +256,30 @@ tests:
       exit: 1
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/vars/p: "regex" is a required property
+            /tests/0/then/vars/p: missing keyword `regex`
+        1 of 1 file invalid
+
+  - name: un domaine invalide est montré tel qu'il est écrit
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: t
+              then:
+                vars:
+                  p: { regex: "a)|(b" }
+                stdout: { template: "{{p}}" }
+    when: [validate, a.clispec.yaml]
+    then:
+      exit: 1
+      stdout: ""
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/vars/p/regex: invalid regex
+                a)|(b
+                 ^
+            error: unopened group
         1 of 1 file invalid
 
   - name: fill ne touche pas aux modèles
