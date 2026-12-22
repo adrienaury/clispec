@@ -45,10 +45,10 @@ TEXTE`, `--env`, `--random`, `--sleep`… C'est un `example` de cargo :
 après `--`, comme ci-dessous.
 
 Tout ce que clispec affiche est en anglais (messages, aide, rapports,
-descriptions du JSON Schema et de l'action), comme le `README.md`. Le reste de
-la documentation et les commentaires du code sont en français. `README.fr.md`
-est la version française du README : un changement de l'un se fait aussi dans
-l'autre.
+descriptions du JSON Schema et de l'action), comme le `README.md` et le
+changelog. Le reste de la documentation et les commentaires du code sont en
+français. `README.fr.md` est la version française du README : un changement de
+l'un se fait aussi dans l'autre.
 
 Les erreurs des bibliothèques (`jsonschema`, YAML, `regex`, système) deviennent
 du texte dans `runner/src/messages.rs`, et nulle part ailleurs. Un message dit ce
@@ -74,7 +74,10 @@ CLISPEC_BIN=target/release/clispec cargo test -- own_specs   # avec un autre bin
 
 ## Conventional Commits 1.0.0
 
-Format du titre : `type(portée): sujet`, sujet en minuscule, sans point final.
+Format du titre : `type(portée): sujet`, sujet en anglais, en minuscule, sans
+point final : il devient une entrée du changelog, tout comme le paragraphe
+`BREAKING CHANGE`.
+
 Les types sont ceux de la convention usuelle (`@commitlint/config-conventional`),
 sans exception propre au projet.
 

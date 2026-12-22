@@ -1,7 +1,7 @@
 <!--
 Le titre et la description de la PR deviennent le message du commit (fusion en squash).
-Le titre suit les Conventional Commits : `type(portée): sujet en minuscule`.
-Exemple : `feat(dsl): ajouter le mot-clé description`.
+Le titre suit les Conventional Commits, avec un sujet en anglais et en minuscule :
+il devient une entrée du changelog. Exemple : `feat(dsl): add the description keyword`.
 -->
 
 ## Objet
@@ -9,7 +9,7 @@ Exemple : `feat(dsl): ajouter le mot-clé description`.
 <!--
 Ce que change la PR, et pourquoi. Lien vers l'issue si utile.
 En cas de rupture, termine par un paragraphe `BREAKING CHANGE: …` (sans les
-accents graves) qui dit comment migrer : il est repris dans le changelog.
+accents graves), en anglais, qui dit comment migrer : il est repris dans le changelog.
 -->
 
 ## Vérifications
