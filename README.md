@@ -188,6 +188,10 @@ then:
   stdout: { template: "{{token}}\n" }
 ```
 
+A value that depends on `random` must change: the test is run again until it does,
+and fails after 20 identical runs. A generator that always prints the same token
+does not pass.
+
 A boundary is something that comes from outside. Lines whose order changes
 because the CLI iterates over a hash table are not one: that is a defect of the
 CLI, and the spec requires an order.
@@ -210,7 +214,8 @@ untouched. It refuses if the output changes from one run to the next (`--runs`,
 ### Unstable tests
 
 With `run` and `next`, `--runs N` runs each test N times (1 by default, at least
-2 for a test with stable variables). A test fails if any run fails, and the
+2 for a test with stable variables, and as many as needed, up to 20, to see a
+random value change). A test fails if any run fails, and the
 report says so (`unstable: failed 4 of 20 runs`). An unstable test reveals an
 ambiguous spec or a non-deterministic CLI: either way, a decision is needed.
 

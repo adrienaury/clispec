@@ -46,7 +46,7 @@ tests:
 | value | `template` | the output is identical to the template, except for the `{{name}}` variables |
 | then | `vars` | variables of the templates: name → domain |
 | variable | `regex` | domain: an expression that must match the whole value |
-| variable | `varies` | uncontrolled boundaries the value depends on; it may then change from one run to the next |
+| variable | `varies` | uncontrolled boundaries the value depends on; it may then change from one run to the next, and must if it depends on `random` |
 | variable | `distinct` | the value differs from that of the other `distinct` variables |
 
 ## Rules
@@ -333,11 +333,14 @@ reason.** A value that cannot be reproduced can still be specified: "prints a
    when it depends on several (`varies: [clock, random]` for a ULID or a UUIDv7).
    Referencing an undeclared boundary makes the spec invalid, and so does declaring
    a boundary that is not used.
-4. **`uncontrolled` describes the outside world, never a lack of determinism in
+4. **A value that depends on `random` must change** at least once over the runs of
+   the test. Otherwise, a token generator that always prints the same token would
+   pass. `clock` requires nothing: two close runs may show the same time.
+5. **`uncontrolled` describes the outside world, never a lack of determinism in
    the CLI.** An iteration order or internal concurrency does not come from
    outside: it is a defect, even when the language draws it at random. The spec
    requires an order, and the test fails as long as the CLI does not respect it.
-5. **The declaration opens no access.** The CLI receives nothing more: it makes
+6. **The declaration opens no access.** The CLI receives nothing more: it makes
    visible a gap that already exists. The isolation of the test is unchanged.
 
 ### When to make an exception?
@@ -352,6 +355,14 @@ reason.** A value that cannot be reproduced can still be specified: "prints a
 
 ### What the runner does with them
 
+- `run` and `next` run a test again until each variable that depends on `random`
+  has changed, and fail after **20 runs** without a change, whatever `--runs` says.
+  The second run is almost always enough. With a small domain, the same value may
+  come out several times in a row: at 20 runs, a fair coin toss is wrongly
+  reported about twice in a million.
+- Two limits are accepted. A heavily biased draw (one value 99% of the time) may
+  be reported by mistake. With `varies: [clock, random]`, the clock alone can make
+  the value change and hide constant randomness.
 - `run`, its Markdown summary and `validate` count the exceptions, one per test
   and per boundary: `Uncontrolled boundaries: 2 (random: 1, clock: 1)`.
 - `--strict` (`run` and `validate`) refuses them: a spec that declares any is
@@ -370,7 +381,7 @@ reason.** A value that cannot be reproduced can still be specified: "prints a
 ## Out of scope for v1
 
 - Statistical properties of non-deterministic outputs: a template checks their
-  shape (`varies`), not their distribution.
+  shape, and that a random value changes (`varies`), not their distribution.
 - Server processes and network exchanges. If they ever come into scope, it will be
   as a boundary stubbed declaratively in `given` (a fake server that answers X),
   never as a script.

@@ -13,6 +13,7 @@
 //! | `--write CHEMIN TEXTE` | écrit TEXTE dans le fichier CHEMIN |
 //! | `--random` | écrit sur stdout la valeur aléatoire de l'exécution, suivie d'un retour à la ligne |
 //! | `--write-random CHEMIN` | écrit la valeur aléatoire de l'exécution dans le fichier CHEMIN |
+//! | `--random-bit` | écrit 0 ou 1 sur stdout, au hasard, suivi d'un retour à la ligne |
 //! | `--exit-random` | s'arrête avec le code 0 ou 1, au hasard |
 //! | `--lines N` | écrit sur stdout les nombres de 1 à N, un par ligne |
 //! | `--write-lines CHEMIN N` | écrit dans le fichier CHEMIN les nombres de 1 à N, un par ligne |
@@ -25,6 +26,8 @@
 //! Sans `--exit`, le code retour est 0. Une instruction inconnue ou incomplète
 //! s'arrête avec le code 64 et un message sur stderr.
 
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -95,6 +98,12 @@ fn main() -> ExitCode {
             }
             "--random" => {
                 writeln!(out, "{alea}").unwrap();
+                Ok(())
+            }
+            "--random-bit" => {
+                // Clés tirées par le système : un vrai hasard, sans dépendance.
+                let bit = RandomState::new().build_hasher().finish() % 2;
+                writeln!(out, "{bit}").unwrap();
                 Ok(())
             }
             "--write-random" => value("--write-random").and_then(|path| {

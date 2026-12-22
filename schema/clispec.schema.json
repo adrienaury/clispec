@@ -116,7 +116,7 @@
         },
         "varies": {
           "type": ["string", "array"],
-          "description": "Boundary, or list of boundaries, the value depends on: it may then change from one run to the next (by default, it is stable). Each one is declared in given.uncontrolled.",
+          "description": "Boundary, or list of boundaries, the value depends on: it may then change from one run to the next (by default, it is stable), and must change at least once if it depends on random. Each one is declared in given.uncontrolled.",
           "if": { "type": "string" },
           "then": { "$ref": "#/$defs/boundary" },
           "items": { "$ref": "#/$defs/boundary" },

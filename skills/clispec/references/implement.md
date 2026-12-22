@@ -24,7 +24,8 @@ The spec is authoritative. These rules follow:
 - **A template variable (`{{name}}`) is not a wildcard.** Its value must respect its
   domain, be the same wherever it appears in the test, and stay the same from one run
   to the next, unless it references an uncontrolled boundary with `varies` (clispec
-  runs these tests at least twice). An ignored seed gets noticed.
+  runs these tests at least twice). An ignored seed gets noticed, and so does
+  a constant where the spec declares `varies: random`: draw a real random value.
 - **Nothing is inherited from the environment.** The CLI only receives `given.env`,
   without `PATH`, `HOME` or `TMPDIR`. Do not make the behavior depend on these
   variables, unless the spec declares them.

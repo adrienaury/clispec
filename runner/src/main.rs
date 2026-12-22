@@ -28,6 +28,11 @@ const EXTENSION: &str = ".clispec.yaml";
 /// Délai maximal d'une exécution, en secondes.
 const DEFAULT_TIMEOUT: u64 = 10;
 
+/// Exécutions au bout desquelles une variable `varies: random` toujours égale
+/// est jugée constante. À ce nombre, un pile ou face correct n'est accusé à tort
+/// que 2 fois sur un million.
+const MAX_RUNS_TO_VARY: u32 = 20;
+
 /// Codes de sortie.
 const OK: u8 = 0;
 const FAILED: u8 = 1;
@@ -142,7 +147,8 @@ struct RunArgs {
     timeout: u64,
     /// Number of runs per test (default: 1 for run and next, 2 for fill).
     /// A test fails if any run fails, which reveals unstable tests.
-    /// A test with a stable variable (without `varies`) runs at least twice.
+    /// A test with a stable variable (without `varies`) runs at least twice;
+    /// one with a `varies: random` variable, until its value changes (20 runs at most).
     #[arg(long, value_name = "N", value_parser = at_least_one)]
     runs: Option<u32>,
 }
@@ -553,7 +559,10 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// L'échec rapporté est celui de la première exécution qui échoue, précédé du
 /// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
 /// seulement si `--runs` est demandé). Les variables sans `varies` doivent
-/// garder la valeur de la première exécution réussie.
+/// garder la valeur de la première exécution réussie. Celles qui dépendent de
+/// `random` doivent au contraire changer au moins une fois : tant qu'une seule
+/// ne l'a pas fait et que rien n'a échoué, le test est relancé, jusqu'à
+/// `MAX_RUNS_TO_VARY` exécutions.
 ///
 /// Renvoie aussi, pour un échec, l'exécution qu'il décrit.
 fn judge(
@@ -561,14 +570,23 @@ fn judge(
     options: &exec::Options,
     requested: Option<u32>,
 ) -> (Verdict, Option<exec::Outcome>) {
-    let runs = runs_for(test, requested);
+    let minimum = runs_for(test, requested);
+    let mut constant = test.random_vars();
+    let mut runs = 0;
     let mut first_failure = None;
     let mut failed = 0;
     let mut pending = None;
     let mut reference: Option<Observed> = None;
     let mut unstable = None;
     let mut shown = None;
-    for run in 1..=runs {
+    while runs < minimum
+        || (runs < MAX_RUNS_TO_VARY
+            && !constant.is_empty()
+            && first_failure.is_none()
+            && unstable.is_none())
+    {
+        runs += 1;
+        let run = runs;
         let (verdict, observed, outcome) = match exec::run(test, options) {
             Ok(outcome) => {
                 let (verdict, mut bindings) = check::verdict(&test.then, &outcome);
@@ -592,16 +610,32 @@ fn judge(
             Verdict::Pass => {}
         }
         match &reference {
-            None => reference = Some(observed),
-            Some(first) if unstable.is_none() => {
-                unstable = changed(test, first, &observed);
-                if unstable.is_some() && first_failure.is_none() {
+            None => {
+                reference = Some(observed);
+                // Montrée si une variable reste constante ; un échec la remplace.
+                if !constant.is_empty() && first_failure.is_none() {
                     shown = outcome;
                 }
             }
-            Some(_) => {}
+            Some(first) => {
+                constant.retain(|name| first.bindings.get(*name) == observed.bindings.get(*name));
+                if unstable.is_none() {
+                    unstable = changed(test, first, &observed);
+                    if unstable.is_some() && first_failure.is_none() {
+                        shown = outcome;
+                    }
+                }
+            }
         }
     }
+    // Un test qui échoue déjà n'a pas été relancé assez pour conclure.
+    let constant: Vec<String> = match &reference {
+        Some(first) if first_failure.is_none() && unstable.is_none() => constant
+            .iter()
+            .filter_map(|name| Some(never_changed(name, first.bindings.get(*name)?, runs)))
+            .collect(),
+        _ => Vec::new(),
+    };
     let verdict = match (first_failure, unstable, pending) {
         (Some(mut failures), unstable, _) => {
             if failed < runs {
@@ -613,6 +647,7 @@ fn judge(
             Verdict::Fail(failures)
         }
         (None, Some(unstable), _) => Verdict::Fail(vec![unstable]),
+        (None, None, _) if !constant.is_empty() => Verdict::Fail(constant),
         (None, None, Some(channels)) => Verdict::Pending(channels),
         (None, None, None) => Verdict::Pass,
     };
@@ -646,6 +681,16 @@ fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<Stri
                 )
             })
         })
+}
+
+/// Message pour une variable `varies: random` qui a gardé la même valeur.
+fn never_changed(name: &str, value: &str, runs: u32) -> String {
+    format!(
+        "constant value: `{name}` is \"{}\" in all {runs} runs, but it is declared \
+         varies: random (make the CLI draw it at random; if it must be fixed, write it \
+         in the template or remove varies)",
+        context::clip_value(value)
+    )
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.
