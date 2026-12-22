@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [0.4.3](https://github.com/adrienaury/clispec/compare/v0.4.2...v0.4.3) - 2026-12-22
+
+### Added
+
+- *(runner)* Add clispec schema to print the JSON Schema ([#43](https://github.com/adrienaury/clispec/pull/43))
+
 ## [0.4.2](https://github.com/adrienaury/clispec/compare/v0.4.1...v0.4.2) - 2026-12-22
 
 ### Changed
