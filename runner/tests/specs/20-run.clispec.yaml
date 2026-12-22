@@ -201,7 +201,7 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests: [] has less than 1 item
+            /tests: cannot be empty
         1 invalid file: no test was run
 
   - name: un nom seul est cherché dans le PATH
@@ -257,7 +257,7 @@ tests:
       exit: 2
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/when: "sh -c 'echo ok'" is not of type "array"
+            /tests/0/when: expected a list of arguments, got text: write one item per argument, like [-l, file.txt]
         1 invalid file: no test was run
 
   - name: --runs relance chaque test et signale un test instable
@@ -320,7 +320,7 @@ tests:
     then:
       exit: 2
       stderr: |
-        error: invalid value '0' for '--runs <N>': 0 is not in 1..=4294967295
+        error: invalid value '0' for '--runs <N>': expected a whole number, 1 or more
 
         For more information, try '--help'.
 
@@ -374,9 +374,8 @@ tests:
     when: [run, --cli, __CLI_FACTICE__, --junit, dossier-absent/rapport.xml]
     then:
       exit: 2
-      vars:
-        cause: { regex: '.+' }
-      stderr: { template: "error: --junit dossier-absent/rapport.xml: {{cause}}\n" }
+      stderr: |
+        error: --junit dossier-absent/rapport.xml: directory not found
 
   - name: --summary ajoute un résumé Markdown à la fin du fichier
     given:

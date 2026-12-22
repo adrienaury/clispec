@@ -156,6 +156,11 @@ pub fn clip_value(value: &str) -> String {
     shorten(value, VALUE_WIDTH)
 }
 
+/// Une ligne d'un fichier de spec citée dans un message.
+pub fn clip_line(line: &str) -> String {
+    clip(line, VALUE_WIDTH)
+}
+
 /// Une ligne bornée, sans caractère de contrôle : une sortie ne doit pas agir
 /// sur le terminal.
 fn clip(line: &str, width: usize) -> String {

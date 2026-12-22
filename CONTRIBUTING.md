@@ -50,6 +50,11 @@ la documentation et les commentaires du code sont en français. `README.fr.md`
 est la version française du README : un changement de l'un se fait aussi dans
 l'autre.
 
+Les erreurs des bibliothèques (`jsonschema`, YAML, `regex`, système) deviennent
+du texte dans `runner/src/messages.rs`, et nulle part ailleurs. Un message dit ce
+qui ne va pas, puis quoi écrire. Quand un message obscur est rencontré en vrai,
+on y ajoute une ligne, et un cas dans ses tests.
+
 Aucun `PATH` n'est transmis aux tests, et le chemin de `cli-factice` dépend de
 la machine : les specs écrivent `__CLI_FACTICE__`, que le harnais
 (`runner/tests/specs.rs`) remplace par ce chemin dans une copie des fichiers.

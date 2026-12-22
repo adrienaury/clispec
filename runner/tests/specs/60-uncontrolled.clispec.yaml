@@ -90,7 +90,7 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/given/uncontrolled: Additional properties are not allowed ('host' was unexpected)
+            /tests/0/given/uncontrolled: unknown keyword `host`; allowed here: `clock`, `random`
         1 of 1 file invalid
 
   - name: la raison est obligatoire
@@ -107,7 +107,7 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/given/uncontrolled/random: " " does not match "\S"
+            /tests/0/given/uncontrolled/random: cannot be blank
         1 of 1 file invalid
 
   - name: "varies: true ne dit pas de quelle frontière la valeur dépend"
@@ -127,7 +127,7 @@ tests:
       stdout: ""
       stderr: |
         ✗ a.clispec.yaml
-            /tests/0/then/vars/id/varies: true is not of types "string", "array"
+            /tests/0/then/vars/id/varies: expected `random`, `clock` or a list of them, got a boolean
         1 of 1 file invalid
 
   - name: --strict refuse les dérogations, sans exécuter de test

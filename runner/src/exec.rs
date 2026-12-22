@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use crate::messages;
 use crate::spec::{Test, relative_path};
 
 /// Seule variable de l'hôte transmise au CLI, et seulement sous Windows.
@@ -74,13 +75,16 @@ pub enum FileState {
 
 /// Lance la commande d'un test. Une erreur signifie que le test n'a pas pu s'exécuter.
 pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
-    let dir = tempfile::tempdir().map_err(|e| format!("temporary directory: {e}"))?;
+    let dir =
+        tempfile::tempdir().map_err(|e| format!("temporary directory: {}", messages::io(&e)))?;
     for (name, content) in &test.given.files {
         let path = dir.path().join(relative_path(name)?);
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("given.files.{name}: {e}"))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("given.files.{name}: {}", messages::io(&e)))?;
         }
-        std::fs::write(&path, content).map_err(|e| format!("given.files.{name}: {e}"))?;
+        std::fs::write(&path, content)
+            .map_err(|e| format!("given.files.{name}: {}", messages::io(&e)))?;
     }
 
     let mut command = Command::new(&options.cli);
@@ -111,7 +115,7 @@ pub fn run(test: &Test, options: &Options) -> Result<Outcome, String> {
 
     let mut child = command
         .spawn()
-        .map_err(|e| format!("cannot run {}: {e}", options.cli.display()))?;
+        .map_err(|e| format!("cannot run {}: {}", options.cli.display(), messages::io(&e)))?;
 
     let stdin = test.given.stdin.clone().unwrap_or_default().into_bytes();
     let mut pipe = child.stdin.take().expect("stdin redirigé");

@@ -5,6 +5,7 @@ mod context;
 mod exec;
 mod fill;
 mod junit;
+mod messages;
 mod spec;
 mod summary;
 mod template;
@@ -134,13 +135,25 @@ struct RunArgs {
     #[arg(long, value_name = "CLI")]
     cli: PathBuf,
     /// Time limit for one run, in seconds.
-    #[arg(long, default_value_t = DEFAULT_TIMEOUT, value_name = "SECONDS")]
+    #[arg(long, default_value_t = DEFAULT_TIMEOUT, value_name = "SECONDS", value_parser = seconds)]
     timeout: u64,
     /// Number of runs per test (default: 1 for run and next, 2 for fill).
     /// A test fails if any run fails, which reveals unstable tests.
     /// A test with a stable variable (without `varies`) runs at least twice.
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
+    #[arg(long, value_name = "N", value_parser = at_least_one)]
     runs: Option<u32>,
+}
+
+fn seconds(text: &str) -> Result<u64, String> {
+    text.parse()
+        .map_err(|_| "expected a whole number of seconds".into())
+}
+
+fn at_least_one(text: &str) -> Result<u32, String> {
+    text.parse()
+        .ok()
+        .filter(|n| *n >= 1)
+        .ok_or_else(|| "expected a whole number, 1 or more".into())
 }
 
 fn main() -> ExitCode {
@@ -319,12 +332,20 @@ fn run(
     if let Some(path) = reports.junit
         && let Err(e) = junit::write(path, &suites)
     {
-        return error(&format!("--junit {}: {e}", path.display()));
+        return error(&format!(
+            "--junit {}: {}",
+            path.display(),
+            messages::io_write(&e)
+        ));
     }
     if let Some(path) = reports.summary
         && let Err(e) = summary::append(path, &suites, derogations(&specs).as_deref())
     {
-        return error(&format!("--summary {}: {e}", path.display()));
+        return error(&format!(
+            "--summary {}: {}",
+            path.display(),
+            messages::io_write(&e)
+        ));
     }
 
     if stop_at_first {
@@ -421,7 +442,7 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
         }
 
         println!("{} — {}", style.dim(&path.display().to_string()), spec.name);
-        let text = match std::fs::read_to_string(path) {
+        let text = match messages::read_text(path) {
             Ok(text) => text,
             Err(e) => return error(&format!("{}: {e}", path.display())),
         };
@@ -473,7 +494,8 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
         }
 
         match fill::apply(&text, &edits).and_then(|result| {
-            std::fs::write(path, result).map_err(|e| format!("cannot write: {e}"))
+            std::fs::write(path, result)
+                .map_err(|e| format!("cannot write: {}", messages::io_write(&e)))
         }) {
             Ok(()) => {
                 filled += edits.len();
@@ -686,8 +708,8 @@ fn load_all(
             Err(errors) => {
                 invalid += 1;
                 eprintln!("{} {}", style.red("✗"), path.display());
-                for e in errors {
-                    eprintln!("    {e}");
+                for line in errors.iter().flat_map(|e| e.lines()) {
+                    eprintln!("    {line}");
                 }
             }
         }
@@ -744,7 +766,8 @@ fn discover(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
     for path in paths {
         if path.is_dir() {
-            walk(path, &mut files).map_err(|e| format!("{}: {e}", path.display()))?;
+            walk(path, &mut files)
+                .map_err(|e| format!("{}: {}", path.display(), messages::io(&e)))?;
         } else if path.is_file() {
             files.push(path.clone());
         } else {
