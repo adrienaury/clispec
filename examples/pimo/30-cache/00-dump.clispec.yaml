@@ -14,37 +14,54 @@ tests:
               cache: id
           caches:
             id: {}
-      stdin: &ids |
+      stdin: |
         {"id":12}
         {"id":3}
         {"id":12}
     then:
       exit: 0
-      stdout: &masquees |
+      stdout: |
         {"id":5}
         {"id":7}
         {"id":5}
       stderr: ""
 
-  - name: --dump-cache écrit chaque entrée du cache dans un fichier, dans un ordre quelconque
+  # Douze valeurs : avec deux ou trois, un ordre laissé au hasard serait souvent le bon.
+  - name: --dump-cache écrit le cache dans un fichier, dans l'ordre de première apparition
     given:
-      uncontrolled:
-        random: PIMO parcourt le cache dans un ordre aléatoire, et l'ordre est sans effet au rechargement
       files: { masking.yml: *conf }
-      stdin: *ids
+      stdin: |
+        {"id":12}
+        {"id":3}
+        {"id":25}
+        {"id":7}
+        {"id":1}
+        {"id":18}
+        {"id":30}
+        {"id":4}
+        {"id":9}
+        {"id":22}
+        {"id":15}
+        {"id":6}
+        {"id":12}
     when: [--dump-cache, id=id.jsonl]
     then:
       exit: 0
-      stdout: *masquees
       stderr: ""
-      vars:
-        ligne1: &ligne { regex: '\{"key":12,"value":5\}|\{"key":3,"value":7\}', varies: random, distinct: true }
-        ligne2: *ligne
       files:
-        id.jsonl:
-          template: |
-            {{ligne1}}
-            {{ligne2}}
+        id.jsonl: |
+          {"key":12,"value":5}
+          {"key":3,"value":7}
+          {"key":25,"value":9}
+          {"key":7,"value":11}
+          {"key":1,"value":13}
+          {"key":18,"value":15}
+          {"key":30,"value":17}
+          {"key":4,"value":19}
+          {"key":9,"value":21}
+          {"key":22,"value":23}
+          {"key":15,"value":25}
+          {"key":6,"value":27}
 
   - name: --load-cache réutilise les valeurs d'un fichier
     given:

@@ -7,7 +7,16 @@ tests:
     when: [--help]
     then:
       exit: 0
-      stdout: { contains: "Usage:\n  pimo [flags]\n" }
+      vars:
+        presentation: { regex: "(?s).+" }
+        details: { regex: "(?s).+" }
+      stdout:
+        template: |
+          {{presentation}}
+          Usage:
+            pimo [flags]
+            pimo [command]
+          {{details}}
       stderr: ""
 
   - name: une option inconnue est refusée
