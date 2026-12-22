@@ -91,8 +91,28 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        lignes: { regex: '(\{"name":(2[5-9]|3[0-5])\}\n){10}', varies: random }
-      stdout: { template: "{{lignes}}" }
+        n1: &entier { regex: "2[5-9]|3[0-5]", varies: random }
+        n2: *entier
+        n3: *entier
+        n4: *entier
+        n5: *entier
+        n6: *entier
+        n7: *entier
+        n8: *entier
+        n9: *entier
+        n10: *entier
+      stdout:
+        template: |
+          {"name":{{n1}}}
+          {"name":{{n2}}}
+          {"name":{{n3}}}
+          {"name":{{n4}}}
+          {"name":{{n5}}}
+          {"name":{{n6}}}
+          {"name":{{n7}}}
+          {"name":{{n8}}}
+          {"name":{{n9}}}
+          {"name":{{n10}}}
 
   - name: regex génère un texte qui respecte l'expression
     given: *sans_graine
