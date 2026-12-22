@@ -31,7 +31,7 @@ Télécharge un binaire (Linux x86_64 et aarch64, Windows x86_64) depuis les
 compile-le avec Rust :
 
 ```sh
-cargo install --git https://github.com/adrienaury/clispec --bin clispec --locked
+cargo install --git https://github.com/adrienaury/clispec --locked
 ```
 
 Enregistre le test ci-dessus dans `spec/wc.clispec.yaml`. Sous Linux, il

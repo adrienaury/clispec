@@ -20,12 +20,11 @@ name = "clispec"
 path = "runner/src/main.rs"
 
 # CLI de test, piloté par ses arguments, lancé par les specs imbriquées de
-# runner/tests/specs/. Il n'est ni empaqueté ni publié.
-[[bin]]
+# runner/tests/specs/. C'est un `example` pour que `cargo test` le compile sans
+# que `cargo install` l'installe.
+[[example]]
 name = "cli-factice"
 path = "runner/tests/cli-factice/main.rs"
-test = false
-doc = false
 
 # Specs de clispec lui-même (runner/tests/specs/) et validité des exemples.
 [[test]]

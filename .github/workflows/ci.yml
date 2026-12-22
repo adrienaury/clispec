@@ -96,12 +96,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --locked --bins
+      - run: cargo build --locked --bins --examples
       - name: Action avec le binaire compilé
         uses: ./
         with:
           binary: target/debug/clispec${{ matrix.exe }}
-          cli: target/debug/cli-factice${{ matrix.exe }}
+          cli: target/debug/examples/cli-factice${{ matrix.exe }}
           specs: .github/action-test
           junit: rapport.xml
           runs: "2"
@@ -114,7 +114,7 @@ jobs:
         uses: ./
         with:
           version: v0.2.0
-          cli: target/debug/cli-factice${{ matrix.exe }}
+          cli: target/debug/examples/cli-factice${{ matrix.exe }}
           specs: .github/action-test
           summary: "false"
 

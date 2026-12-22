@@ -23,6 +23,24 @@ fn bin() -> PathBuf {
     std::path::absolute(&bin).unwrap_or(bin)
 }
 
+/// `cli-factice`, compilé par cargo à côté de clispec, dans `examples/`.
+///
+/// `cargo test` le recompile, mais pas `cargo test --test specs` ni
+/// `cargo test own_specs` : absent ou plus ancien que sa source, il est refusé.
+fn fake_cli() -> PathBuf {
+    let clispec = std::path::absolute(env!("CARGO_BIN_EXE_clispec")).unwrap();
+    let name = format!("cli-factice{}", std::env::consts::EXE_SUFFIX);
+    let fake = clispec.with_file_name("examples").join(name);
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("runner/tests/cli-factice/main.rs");
+    let modified = |path: &Path| path.metadata().and_then(|m| m.modified()).ok();
+    assert!(
+        modified(&fake) >= modified(&source),
+        "{} absent ou périmé : lance `cargo test` ou `cargo test -- own_specs`",
+        fake.display()
+    );
+    fake
+}
+
 fn clispec() -> Command {
     let mut command = Command::new(bin());
     command
@@ -56,8 +74,7 @@ fn copy_with_bin(from: &Path, to: &Path, bin: &str) {
 
 #[test]
 fn own_specs() {
-    let fake = PathBuf::from(env!("CARGO_BIN_EXE_cli-factice"));
-    let fake = std::path::absolute(&fake).unwrap_or(fake);
+    let fake = fake_cli();
     let quoted = serde_json::to_string(&fake.to_string_lossy()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let specs = Path::new(env!("CARGO_MANIFEST_DIR")).join("runner/tests/specs");

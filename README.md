@@ -31,7 +31,7 @@ Download a binary (Linux x86_64 and aarch64, Windows x86_64) from the
 with Rust:
 
 ```sh
-cargo install --git https://github.com/adrienaury/clispec --bin clispec --locked
+cargo install --git https://github.com/adrienaury/clispec --locked
 ```
 
 Save the test above as `spec/wc.clispec.yaml`. On Linux, it runs against the
