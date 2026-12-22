@@ -345,7 +345,7 @@ mod windows_tests {
 
     fn env_of(spec: &str) -> String {
         let spec = parse(spec).unwrap();
-        let outcome = run(&spec.tests[0], &cmd()).unwrap();
+        let outcome = run(&spec.tests[0], &cmd(), None).unwrap();
         String::from_utf8_lossy(&outcome.stdout).into_owned()
     }
 
