@@ -43,9 +43,9 @@ tests:                             # du plus simple au plus complexe
       stderr: ""
 ```
 
-Vingt et un mots-clés en tout. Une valeur texte est comparée **à l'identique** ;
-les alternatives sont `contains` et `template` (identique à un modèle,
-aux variables `{{nom}}` près, pour les valeurs que la spec ne peut pas écrire).
+Vingt mots-clés en tout. Une valeur texte est comparée **à l'identique** ; la
+seule alternative est `template` (identique à un modèle, aux variables
+`{{nom}}` près, pour les valeurs que la spec ne peut pas écrire).
 
 ## Organisation des specs
 

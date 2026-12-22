@@ -97,12 +97,6 @@
         { "type": "string", "description": "Égalité exacte." },
         {
           "type": "object",
-          "required": ["contains"],
-          "additionalProperties": false,
-          "properties": { "contains": { "type": "string" } }
-        },
-        {
-          "type": "object",
           "required": ["template"],
           "additionalProperties": false,
           "description": "Identique au modèle, aux variables {{nom}} près (déclarées dans then.vars).",

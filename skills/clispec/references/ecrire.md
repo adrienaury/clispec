@@ -45,7 +45,10 @@ le CLI sera implémenté.
   de l'hôte, pas même `PATH` (sauf `SystemRoot` sous Windows, transmis d'office).
 - **Valeurs exactes** : écris la sortie attendue entière. Si une
   partie varie vraiment, écris un `template` (section 5), et demande-toi d'abord
-  si elle devrait varier. Réserve `contains` aux textes qu'il ne faut pas figer.
+  si elle devrait varier. Un `--help` ou un
+  message s'écrit aussi en entier, ou n'est pas vérifié.
+- **Décris ce que le CLI doit faire**, pas ce qu'il fait : si son ordre de
+  sortie est instable, exige un ordre et laisse le test échouer.
 - **Exiger aussi ce qui doit être vide** : `stderr: ""` en cas de succès,
   `stdout: ""` en cas d'erreur, sinon ces canaux ne sont pas vérifiés.
 - **Code retour exact** : `exit: 2`, pas « non nul ». Choisis une convention

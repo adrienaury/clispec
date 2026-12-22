@@ -112,8 +112,7 @@ struct RunArgs {
     timeout: u64,
     /// Nombre d'exécutions par test (1 par défaut pour run et next, 2 pour fill).
     /// Un test échoue si une seule exécution échoue : cela révèle les tests instables.
-    /// Un test dont une variable est stable (sans `varies`), ou qui vérifie une sortie
-    /// par `contains`, s'exécute au moins 2 fois.
+    /// Un test dont une variable est stable (sans `varies`) s'exécute au moins 2 fois.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     runs: Option<u32>,
 }
@@ -422,11 +421,10 @@ fn fill(args: &RunArgs, style: &Style) -> u8 {
 }
 
 /// Nombre d'exécutions d'un test : celui demandé (1 par défaut), et au moins 2
-/// si une variable ou une sortie vérifiée par `contains` doit être stable, pour que
-/// cette stabilité soit vérifiée.
+/// si une variable doit être stable, pour que cette stabilité soit vérifiée.
 fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
     let runs = requested.unwrap_or(1);
-    if test.has_stable_vars() || test.has_contains() {
+    if test.has_stable_vars() {
         runs.max(2)
     } else {
         runs
@@ -438,8 +436,7 @@ fn runs_for(test: &spec::Test, requested: Option<u32>) -> u32 {
 /// L'échec rapporté est celui de la première exécution qui échoue, précédé du
 /// nombre d'échecs quand il y a plusieurs exécutions (« échoue à chacune »
 /// seulement si `--runs` est demandé). Les variables sans `varies` doivent
-/// garder la valeur de la première exécution réussie, comme les sorties
-/// vérifiées par `contains`.
+/// garder la valeur de la première exécution réussie.
 fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> Verdict {
     let runs = runs_for(test, requested);
     let mut first_failure = None;
@@ -454,13 +451,7 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
                 for value in bindings.values_mut() {
                     *value = outcome.without_dir_name(value);
                 }
-                let outputs = check::contains_outputs(&test.then, &outcome);
-                let observed = Observed {
-                    run,
-                    bindings,
-                    outputs,
-                };
-                (verdict, observed)
+                (verdict, Observed { run, bindings })
             }
             Err(e) => (Verdict::Fail(vec![e]), Observed::default()),
         };
@@ -505,16 +496,12 @@ fn judge(test: &spec::Test, options: &exec::Options, requested: Option<u32>) -> 
 struct Observed {
     run: u32,
     bindings: template::Bindings,
-    /// Sorties vérifiées par `contains`.
-    outputs: Vec<(String, String)>,
 }
 
-/// Première variable stable (sans `varies`) ou, à défaut, première sortie vérifiée
-/// par `contains`, qui a changé entre deux exécutions.
+/// Première variable stable (sans `varies`) qui a changé entre deux exécutions.
 fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<String> {
     let (first_run, run) = (first.run, other.run);
-    let variable = test
-        .then
+    test.then
         .vars
         .iter()
         .filter(|(_, var)| var.varies.is_empty())
@@ -524,12 +511,12 @@ fn changed(test: &spec::Test, first: &Observed, other: &Observed) -> Option<Stri
                 format!(
                     "valeur instable : « {name} » vaut « {a} » à l'exécution {first_run}, \
                      « {b} » à l'exécution {run} \
-                     (contrôle la frontière dont elle dépend, ou déclare-la dans \
-                     given.uncontrolled et cite-la avec varies)"
+                     (rends cette sortie déterministe ; si elle dépend de l'aléa ou de \
+                     l'horloge, contrôle-les par une entrée, ou déclare-les dans \
+                     given.uncontrolled et cite-les avec varies)"
                 )
             })
-        });
-    variable.or_else(|| check::unstable_output(first_run, &first.outputs, run, &other.outputs))
+        })
 }
 
 /// Exécute un test `runs` fois et renvoie la sortie de chaque canal à remplir.

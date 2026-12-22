@@ -14,7 +14,18 @@ tests:
     then:
       exit: 2
       stdout: ""
-      stderr: { contains: "Usage:" }
+      vars:
+        clispec: { regex: 'clispec(\.exe)?' }
+        presentation: { regex: '.+' }
+        details: { regex: '(?s).+' }
+      stderr:
+        template: |
+          {{presentation}}
+
+          Usage: {{clispec}} <COMMAND>
+
+          Commands:
+          {{details}}
 
   - name: aucun fichier de spec trouvé
     when: [run, --cli, __CLI_FACTICE__]

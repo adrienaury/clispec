@@ -25,7 +25,7 @@ tests:
         2
 ```
 
-## Mots-clés (la liste complète : 21)
+## Mots-clés (la liste complète : 20)
 
 | Niveau | Mot-clé | Rôle |
 |---|---|---|
@@ -44,7 +44,6 @@ tests:
 | then | `stdout` | sortie standard |
 | then | `stderr` | sortie d'erreur |
 | then | `files` | fichiers attendus après l'exécution (chemin → contenu) |
-| valeur | `contains` | la sortie contient ce texte |
 | valeur | `template` | la sortie est identique au modèle, aux variables `{{nom}}` près |
 | then | `vars` | variables des modèles : nom → domaine |
 | variable | `regex` | domaine : expression qui doit correspondre à la valeur entière |
@@ -70,9 +69,10 @@ tests:
    entre guillemets (`"1"`), sinon la spec est invalide.
 7. Pour partager un contenu entre plusieurs tests, on utilise les ancres YAML
    (`&nom` / `*nom`). Aucun mot-clé n'est nécessaire.
-8. `contains` signifie « ce texte doit y être, le reste n'est pas spécifié » :
-   un `--help`, un message d'erreur du système. Le reste doit tout de même être
-   stable d'une exécution à l'autre.
+8. **Une sortie fait partie du contrat, ou n'en fait pas partie.** Si oui, elle
+   est écrite en entier : texte exact, ou modèle dont chaque partie libre est
+   nommée (la cause donnée par le système dans un message d'erreur). Sinon, elle
+   est absente de `then`. Il n'y a pas de vérification partielle.
 9. YAML 1.2 : seuls `true` et `false` sont des booléens (`name: yes` reste un
    texte), et une clé en double est une erreur.
 
@@ -80,7 +80,7 @@ tests:
 then:
   exit: 2
   stdout: ""                       # doit être vide
-  stderr: { contains: missing.txt }
+  stderr: "outil: missing.txt introuvable\n"
   files:
     out.txt: "2\n"
     tmp.lock: null                 # ne doit pas exister
@@ -116,7 +116,7 @@ renuméroter.
 
 Chaque fichier a un `name` et une `description` facultative : à quoi sert
 cette spec, sur quoi elle se concentre. Avec `description`, le DSL compte
-**15 mots-clés**, et 21 avec les modèles (`template`, `vars`, `regex`, `varies`,
+**14 mots-clés**, et 20 avec les modèles (`template`, `vars`, `regex`, `varies`,
 `distinct`) et les frontières non contrôlées (`uncontrolled`, voir plus bas).
 
 Pour un agent en TDD, la règle est simple : **prendre les tests dans l'ordre,
@@ -295,8 +295,12 @@ l'ancienne.
 - **`regex` comme attendu** (accepté jusqu'à la 0.2) : un modèle dit la même
   chose, en mieux. La partie variable a un nom et un domaine, le reste est
   comparé à l'identique, et l'échec donne un diff. `regex` ne désigne plus que
-  le domaine d'une variable. `contains` est resté, car le modèle équivalent
-  (`{{avant}}texte{{apres}}`) demande deux variables sans signification.
+  le domaine d'une variable.
+- **`contains`** (accepté jusqu'à la 0.3) : il vérifie un texte sans dire ce
+  qu'est le reste, et évite ainsi de décider si la sortie fait partie du
+  contrat. Exemple réel : des logs horodatés à la minute passaient presque
+  toujours, puis échouaient quand la minute changeait entre deux exécutions. Un
+  modèle oblige à voir l'heure, à la nommer et à déclarer `clock`.
 - **`regex` avec groupes nommés et références arrière** : aucun mot-clé de
   plus, mais illisible sur du JSON, où chaque `{`, `"` et `.` s'échappe.
 - **Imposer l'algorithme du générateur** : seulement quand la compatibilité
@@ -333,13 +337,10 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
    quand elle dépend de plusieurs (`varies: [clock, random]` pour un ULID ou un
    UUIDv7). Citer une frontière non déclarée rend la spec invalide, comme
    déclarer une frontière qui ne sert à rien.
-4. **Une sortie vérifiée par `contains` est toujours stable.** `contains` n'a pas
-   de variable pour citer une frontière : il laisserait passer en silence une
-   sortie qui change à chaque exécution. La sortie entière est donc comparée
-   d'une exécution à l'autre, même si le test déclare une frontière. Si elle
-   varie, il faut un modèle, qui dit *quelle partie* varie. Un CLI qui horodate
-   ses logs ne se teste donc pas avec `contains`. Un canal absent de `then`
-   n'est pas comparé.
+4. **`uncontrolled` décrit le monde extérieur, jamais un manque de déterminisme
+   du CLI.** Un ordre d'itération ou une concurrence interne ne vient pas de
+   l'extérieur : c'est un défaut, même quand le langage le tire au hasard. La
+   spec exige un ordre, et le test échoue tant que le CLI ne le respecte pas.
 5. **La déclaration n'ouvre aucun accès.** Le CLI ne reçoit rien de plus : elle
    rend visible un écart qui existe déjà. L'isolation du test est inchangée.
 
@@ -355,9 +356,6 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
 
 ### Ce que fait le runner
 
-- `run` et `next` exécutent au moins deux fois un test qui a un `contains`, et
-  montrent le diff si la sortie change. Le nom du répertoire du test, tiré au hasard par clispec, ne compte
-  pas comme un changement.
 - `run`, son résumé Markdown et `validate` comptent les dérogations, une par
   test et par frontière : `Dérogations : 2 (random : 1, clock : 1)`.
 - `--strict` (`run` et `validate`) les refuse : une spec qui en déclare est
@@ -366,6 +364,8 @@ raison.** Une valeur non reproductible reste spécifiable : « affiche un jeton 
 
 ### Alternatives écartées
 
+- **`unordered`** (comparer des lignes sans tenir compte de leur ordre) : il
+  s'accommoderait d'une sortie non déterministe au lieu de la faire corriger.
 - **`varies: true`** : il ne dit ni quelle frontière n'est pas contrôlée, ni
   pourquoi.
 - **`host`** : le nom ou les fichiers de la machine ne varient pas d'une
