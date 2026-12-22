@@ -115,10 +115,12 @@ def write_spec_new_cli(cwd, work):
     yield "errors: exit code, empty stdout, exact message", bool(failures) and all(
         then.get("stdout") == "" and isinstance(then.get("stderr"), str) for then in failures
     )
-    yield "successes: exit code 0, empty stderr, exact stdout", bool(successes) and all(
-        then.get("exit") == 0 and then.get("stderr") == "" and isinstance(then.get("stdout"), str)
-        for then in successes
+    yield "successes: exit code 0, empty stderr", bool(successes) and all(
+        then.get("exit") == 0 and then.get("stderr") == "" for then in successes
     )
+    # A template is right for `--version`, never for a count.
+    counts = [t["then"] for _, t in every if not failure(t) and not {"--help", "--version"} & set(t.get("when") or [])]
+    yield "counts: exact stdout", bool(counts) and all(isinstance(then.get("stdout"), str) for then in counts)
     given = [(t.get("given") or {}) for _, t in every]
     yield "covers -l, -w, -c, no option and a file", (
         all(any(o in map(str, w) for w in whens) for o in ("-l", "-w", "-c"))

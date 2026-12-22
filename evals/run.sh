@@ -27,21 +27,17 @@ cp "${CARGO_TARGET_DIR:-$repo/target}/release/clispec" $base/clispec
 if [ ! -x $base/rust/bin/cargo ]; then
   mkdir -p $base/rust && cp -a "$(rustc --print sysroot)"/{bin,lib} $base/rust/
 fi
-cat > $base/bin/clispec <<'EOF'
-#!/bin/sh
-[ -w "${TMPDIR:-/tmp}" ] || export TMPDIR=/tmp/claude
-exec /opt/clispec-eval/clispec "$@"
-EOF
+ln -sf $base/clispec $base/bin/clispec
 cat > $base/bin/cargo <<'EOF'
 #!/bin/sh
-export TMPDIR=/tmp/claude CARGO_HOME=/tmp/claude/cargo CARGO_TARGET_DIR=/tmp/claude/target
+export CARGO_HOME="${CARGO_HOME:-$TMPDIR/cargo}"
 exec /opt/clispec-eval/rust/bin/cargo "$@"
 EOF
-chmod +x $base/bin/*
+chmod +x $base/bin/cargo
 
 session() { # case arm run
   local dir=$base/runs/$1.$2.$3
-  rm -rf "$dir" && mkdir -p "$dir"/{plugin/.claude-plugin,plugin/evals,tmp,scratch}
+  rm -rf "$dir" && mkdir -p "$dir"/{plugin/.claude-plugin,plugin/evals,tmp}
   cp -R "$repo/evals/$1" "$dir/plugin/evals/"
   if [ "$2" = with ]; then
     cp "$repo/.claude-plugin/plugin.json" "$dir/plugin/.claude-plugin/"
@@ -52,9 +48,8 @@ session() { # case arm run
   # shellcheck disable=SC2016
   unshare -m bash -c '
     set -e
-    mkdir -p /mnt/eval /tmp/claude
+    mkdir -p /mnt/eval
     mount --bind "$1" /mnt/eval
-    mount --bind "$1/scratch" /tmp/claude
     export HIDE=${HIDE:-}
     hide() { mount -t tmpfs none "$1"; }
     cd /mnt/eval/plugin
