@@ -126,6 +126,16 @@ impl Test {
     pub fn has_stable_vars(&self) -> bool {
         self.then.vars.values().any(|var| var.varies.is_empty())
     }
+
+    /// Variables qui dépendent de l'aléa : leur valeur doit changer au moins une fois.
+    pub fn random_vars(&self) -> Vec<&str> {
+        self.then
+            .vars
+            .iter()
+            .filter(|(_, var)| var.varies.contains(&Boundary::Random))
+            .map(|(name, _)| name.as_str())
+            .collect()
+    }
 }
 
 impl Then {
@@ -409,6 +419,7 @@ mod tests {
         assert!(matches!(then.stdout, Some(Some(Text::Template { .. }))));
         assert_eq!(then.vars["p"].varies, [Boundary::Random]);
         assert!(!spec.tests[0].has_stable_vars());
+        assert_eq!(spec.tests[0].random_vars(), ["p"]);
     }
 
     #[test]

@@ -2,7 +2,8 @@ name: Frontières non contrôlées
 description: |
   given.uncontrolled déclare, avec une raison, une frontière que le test ne
   contrôle pas (random, clock). Une variable qui dépend d'elle la cite avec
-  varies. Ces dérogations sont comptées dans le rapport, et --strict les refuse.
+  varies. Une valeur qui dépend de random doit changer au moins une fois. Ces
+  dérogations sont comptées dans le rapport, et --strict les refuse.
 tests:
   - name: une variable peut dépendre d'une ou de plusieurs frontières déclarées
     given:
@@ -39,6 +40,100 @@ tests:
 
         2 passed, 0 failed, 0 to fill, 2 total
         Uncontrolled boundaries: 3 (random: 2, clock: 1)
+      stderr: ""
+
+  - name: une valeur déclarée aléatoire mais toujours égale échoue
+    given:
+      files:
+        a.clispec.yaml: &constant |
+          name: a
+          tests:
+            - name: jeton
+              given:
+                uncontrolled: { random: jeton de sécurité }
+              when: [--stdout, "kX3\n"]
+              then:
+                vars:
+                  jeton: { regex: "[A-Za-z0-9]{3}", varies: random }
+                stdout: { template: "{{jeton}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ jeton
+              $ cli-factice --stdout 'kX3
+        '
+              constant value: `jeton` is "kX3" in all 20 runs, but it is declared varies: random (make the CLI draw it at random; if it must be fixed, write it in the template or remove varies)
+
+        0 passed, 1 failed, 0 to fill, 1 total
+        Uncontrolled boundaries: 1 (random: 1)
+
+  - name: --runs ne réduit pas le nombre d'exécutions avant de conclure
+    given:
+      files:
+        a.clispec.yaml: *constant
+    when: [run, --cli, __CLI_FACTICE__, --runs, "3"]
+    then:
+      exit: 1
+      stdout: |
+        a.clispec.yaml — a
+          ✗ jeton
+              $ cli-factice --stdout 'kX3
+        '
+              constant value: `jeton` is "kX3" in all 20 runs, but it is declared varies: random (make the CLI draw it at random; if it must be fixed, write it in the template or remove varies)
+
+        0 passed, 1 failed, 0 to fill, 1 total
+        Uncontrolled boundaries: 1 (random: 1)
+
+  - name: un petit domaine peut donner plusieurs fois la même valeur de suite
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: pile ou face
+              given:
+                uncontrolled: { random: tirage libre }
+              when: [--random-bit]
+              then:
+                vars:
+                  bit: { regex: "[01]", varies: random }
+                stdout: { template: "{{bit}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ pile ou face
+
+        1 passed, 0 failed, 0 to fill, 1 total
+        Uncontrolled boundaries: 1 (random: 1)
+      stderr: ""
+
+  - name: une valeur qui ne dépend que de l'horloge peut rester la même
+    given:
+      files:
+        a.clispec.yaml: |
+          name: a
+          tests:
+            - name: heure
+              given:
+                uncontrolled: { clock: heure système }
+              when: [--stdout, "12:03\n"]
+              then:
+                vars:
+                  heure: { regex: '\d{2}:\d{2}', varies: clock }
+                stdout: { template: "{{heure}}\n" }
+    when: [run, --cli, __CLI_FACTICE__]
+    then:
+      exit: 0
+      stdout: |
+        a.clispec.yaml — a
+          ✓ heure
+
+        1 passed, 0 failed, 0 to fill, 1 total
+        Uncontrolled boundaries: 1 (clock: 1)
       stderr: ""
 
   - name: validate compte aussi les dérogations

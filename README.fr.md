@@ -153,6 +153,10 @@ then:
   stdout: { template: "{{jeton}}\n" }
 ```
 
+Une valeur qui dépend de `random` doit changer : le test est relancé jusqu'à ce
+qu'elle change, et échoue après 20 exécutions identiques. Un générateur qui
+affiche toujours le même jeton ne passe pas.
+
 Une frontière est ce qui vient de l'extérieur. Un ordre de lignes qui change
 parce que le CLI parcourt une table de hachage n'en est pas une : c'est un
 défaut du CLI, et la spec exige un ordre.
@@ -170,7 +174,8 @@ fichier. Il refuse si la sortie change d'une exécution à l'autre (`--runs`, 2
 par défaut) ou si le test échoue déjà sur ses autres attendus.
 
 `--runs N` relance aussi chaque test N fois avec `run` et `next` (1 par défaut,
-2 au moins pour un test à variables stables).
+2 au moins pour un test à variables stables, et autant que nécessaire, jusqu'à 20,
+pour voir changer une valeur aléatoire).
 Un test échoue si une seule exécution échoue, et le rapport l'indique
 (`unstable: failed 4 of 20 runs`). Un test instable révèle une
 spec ambiguë ou un CLI non déterministe : dans les deux cas, il faut trancher.

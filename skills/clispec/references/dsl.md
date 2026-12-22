@@ -25,7 +25,7 @@ Schema, which `clispec validate` applies.
 | value | `template` | `{ template: "…" }`: identical to the template, except for the `{{name}}` variables |
 | then | `vars` | name → `{ regex: '…' }`: domain of each variable of the templates |
 | variable | `regex` | domain: an expression that matches the whole value (Rust `regex` crate, no lookahead) |
-| variable | `varies` | `random`, `clock` or a list: the value depends on these uncontrolled boundaries and may change from one run to the next |
+| variable | `varies` | `random`, `clock` or a list: the value depends on these uncontrolled boundaries and may change from one run to the next; with `random`, it must |
 | variable | `distinct` | `true`: a value different from that of any other `distinct` variable |
 
 No other keyword is accepted: a typo (`expect:` instead of `then:`) makes the file
@@ -135,6 +135,9 @@ then:
 - `varies` references a declared boundary, or several: `varies: [clock, random]`. A
   boundary that is referenced but not declared, or declared but not used, makes the
   spec invalid. `varies: true` does not exist.
+- A value that depends on `random` must change at least once: the test is run again
+  until it does, and fails after 20 identical runs (`constant value`). Recent
+  versions only.
 - A boundary comes from outside. An order of lines that changes from one run to the
   next is a defect of the CLI: require a precise order, do not declare `random`.
 - `run` and `validate` count these exceptions; `--strict` refuses them, except those
