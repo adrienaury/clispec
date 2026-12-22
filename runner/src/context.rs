@@ -64,6 +64,9 @@ pub fn trace(test: &Test, cli: &std::path::Path, outcome: &Outcome) -> Vec<Strin
             push(format!("  {}", clip(&line, TRACE.width)));
         }
     }
+    if let Some(zone) = outcome.time_zone {
+        push(format!("env added by clispec: {}={zone}", crate::exec::TZ));
+    }
     match (outcome.timeout, outcome.code) {
         (Some(_), _) => push("exit: none (timed out)".into()),
         (None, Some(code)) => push(format!("exit: {code}")),

@@ -44,6 +44,10 @@ change from one file to another (exit codes, format of error messages).
 - a need for a shell or another program (often visible in the names or descriptions);
 - an implicit dependency on the host environment: if the CLI needs `PATH`, `HOME` or
   `TMPDIR`, the spec must declare them in `given.env`;
+- a local time or date in an output: the spec must declare `TZ` in `given.env`, or
+  expect UTC;
+- `TZ` declared in a test whose result does not depend on the time zone: it hides a
+  CLI that uses the local time by mistake;
 - an exception (`given.uncontrolled`) whose reason is not convincing: the time, or a
   draw with no security implications, should rather be an input of the CLI.
 
