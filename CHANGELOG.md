@@ -7,6 +7,12 @@ et le projet respecte le [Semantic Versioning 2.0.0](https://semver.org/lang/fr/
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/adrienaury/clispec/compare/v0.3.0...v0.4.0) - 2026-12-22
+
+### Added
+
+- *(dsl)* [**breaking**] Supprimer contains comme attendu ([#27](https://github.com/adrienaury/clispec/pull/27))
+
 ## [0.3.0](https://github.com/adrienaury/clispec/compare/v0.2.2...v0.3.0) - 2026-12-21
 
 ### Added
