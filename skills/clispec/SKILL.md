@@ -76,6 +76,7 @@ clispec next spec/ --cli <binary>      # shows only the first failing test
 clispec next spec/ --cli <binary> --trace     # with the details of its run
 clispec fill spec/ --cli <binary>      # writes the outputs of stdout:/stderr: left empty
 clispec run  spec/ --cli <binary> --runs 10   # detects unstable tests
+clispec schema                         # prints the JSON Schema of the format
 ```
 
 `--cli` is a path (`target/debug/tool`, `./tool`) or a name looked up in the
@@ -87,8 +88,8 @@ clispec run  spec/ --cli <binary> --runs 10   # detects unstable tests
 | 1 | at least one invalid file | at least one test fails | at least one expectation refused |
 | 2 | usage error, no file | same, or invalid spec (no test was run) | same |
 
-`--runs` and `--trace` only exist in recent versions: check that they are there
-with `clispec run --help`. If `--runs` is missing, simply run `clispec run` several
+`schema`, `--runs` and `--trace` only exist in recent versions: check that they are there
+with `clispec --help` and `clispec run --help`. If `--runs` is missing, simply run `clispec run` several
 times.
 
 If `clispec` is not installed, download the binary of the latest release:

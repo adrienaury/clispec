@@ -1,8 +1,7 @@
 # clispec DSL reference
 
-Format of `*.clispec.yaml` files. The official JSON Schema is
-`schema/clispec.schema.json` in the clispec repository; `clispec validate` applies
-it.
+Format of `*.clispec.yaml` files. `clispec schema` prints the official JSON
+Schema, which `clispec validate` applies.
 
 ## The 20 keywords
 

@@ -36,7 +36,8 @@ const ERROR: u8 = 2;
 #[derive(Parser)]
 #[command(
     version,
-    about = "Runs behavioral specifications of command-line tools"
+    about = "Runs behavioral specifications of command-line tools",
+    after_help = "Spec format: run `clispec schema`, or see https://github.com/adrienaury/clispec"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -59,6 +60,8 @@ enum Command {
     Next(NextCommand),
     /// Write actual output into the specs where `stdout:` or `stderr:` is left empty.
     Fill(RunArgs),
+    /// Print the JSON Schema of the spec format (*.clispec.yaml).
+    Schema,
 }
 
 #[derive(Args)]
@@ -177,8 +180,23 @@ fn main() -> ExitCode {
             &style,
         ),
         Command::Fill(args) => fill(&args, &style),
+        Command::Schema => schema(),
     };
     ExitCode::from(code)
+}
+
+fn schema() -> u8 {
+    use std::io::{ErrorKind, Write};
+    let mut out = std::io::stdout().lock();
+    match out
+        .write_all(spec::SCHEMA.as_bytes())
+        .and_then(|()| out.flush())
+    {
+        Ok(()) => OK,
+        // Le lecteur a fermé le tube (`clispec schema | head`) : il a ce qu'il voulait.
+        Err(e) if e.kind() == ErrorKind::BrokenPipe => OK,
+        Err(e) => error(&format!("cannot write to stdout: {}", messages::io(&e))),
+    }
 }
 
 fn validate(paths: &[PathBuf], strict: &StrictArgs, style: &Style) -> u8 {

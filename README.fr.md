@@ -81,6 +81,7 @@ clispec fill spec/ --cli target/debug/wcl      # écrit les sorties des attendus
 clispec run spec/ --cli target/debug/wcl --runs 10   # relance chaque test 10 fois
 clispec run spec/ --cli target/debug/wcl --junit rapport.xml   # rapport JUnit pour la CI
 clispec run spec/ --cli target/debug/wcl --summary resume.md   # résumé Markdown (ajouté au fichier)
+clispec schema                                 # affiche le JSON Schema du format des specs
 ```
 
 `--cli` désigne le CLI testé : un chemin (`target/debug/wcl`, `./wcl`) ou un nom
@@ -97,6 +98,17 @@ la spec déclare `PATH`, `TMPDIR`… dans `given.env` : ce sont des frontières
 comme les autres. Seule exception, sous Windows : `SystemRoot` est transmis avec
 sa valeur de l'hôte, sauf si `given.env` le déclare. Sans lui, beaucoup de
 programmes ne démarrent pas (Node) ou ne peuvent pas ouvrir de socket (Python).
+
+`clispec schema` affiche le JSON Schema de la version installée. Les éditeurs qui
+s'appuient sur le serveur de langage YAML (VS Code avec l'extension YAML,
+Neovim…) s'en servent pour compléter les mots-clés et signaler les erreurs de
+format. Enregistre-le à côté des specs
+(`clispec schema > spec/clispec.schema.json`), puis cite-le à la première ligne
+d'une spec du même dossier :
+
+```yaml
+# yaml-language-server: $schema=clispec.schema.json
+```
 
 Quand une valeur ne peut pas s'écrire dans la spec (un tirage pseudo-aléatoire,
 un identifiant généré), on spécifie ses **propriétés** avec un modèle :

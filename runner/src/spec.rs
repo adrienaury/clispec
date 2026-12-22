@@ -10,7 +10,8 @@ use serde_json::Value;
 use crate::messages;
 
 /// JSON Schema du format, partagé avec l'éditeur et les agents.
-const SCHEMA: &str = include_str!("../../schema/clispec.schema.json");
+/// Texte du JSON Schema de cette version, tel que l'affiche `clispec schema`.
+pub const SCHEMA: &str = include_str!("../../schema/clispec.schema.json");
 
 /// Message pour un `regex` en position d'attendu.
 const REGEX_REMOVED: &str = "regex is not an expectation: name the variable part in then.vars \
