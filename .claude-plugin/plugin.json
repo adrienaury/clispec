@@ -1,6 +1,6 @@
 {
   "name": "clispec",
-  "description": "Spécifier, relire et implémenter des CLI avec clispec, un DSL YAML de spécification comportementale.",
+  "description": "Specify, review and implement CLIs with clispec, a YAML DSL for behavioral specifications.",
   "author": { "name": "Adrien Aury" },
   "homepage": "https://github.com/adrienaury/clispec",
   "repository": "https://github.com/adrienaury/clispec",

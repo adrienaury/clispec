@@ -123,7 +123,8 @@ then:
 
 `run` et `next` exécutent au moins deux fois un test qui a une variable sans
 `varies`, pour vérifier cette stabilité. La conception complète, avec
-`distinct`, est dans [schema-design.md](docs/schema-design.md#valeurs-que-la-spec-ne-peut-pas-écrire--modèles-et-variables).
+`distinct`, est dans [schema-design.md](docs/schema-design.md#values-the-spec-cannot-write-templates-and-variables)
+(en anglais).
 
 Certaines frontières ne doivent pas être contrôlées : offrir une graine à un
 générateur de jetons serait une faille. Elles se déclarent dans
@@ -146,7 +147,7 @@ défaut du CLI, et la spec exige un ordre.
 
 Les frontières sont `random` et `clock`. Le rapport compte ces dérogations, et
 `--strict` (avec `run` ou `validate`) les refuse, sauf celles qu'admet
-`--allow random` ([conception](docs/schema-design.md#frontières-non-contrôlées)).
+`--allow random` ([conception, en anglais](docs/schema-design.md#uncontrolled-boundaries)).
 
 `clispec fill` sert aux **vecteurs de référence** : les valeurs exactes d'un
 générateur à graine fixée, quand la reproductibilité entre versions fait partie
@@ -222,6 +223,8 @@ référence par parcours (`references/`). Elle suit le format standard des skill
 (un `SKILL.md` avec son en-tête) et peut aussi servir à d'autres agents.
 
 ## Contenu du dépôt
+
+La documentation autre que ce README est en anglais.
 
 | Dossier | Contenu |
 |---|---|

@@ -1,13 +1,13 @@
-name: Masque randomChoice
+name: randomChoice mask
 description: |
-  Choix pseudo-aléatoire dans une liste, stable à graine fixée.
-  Le premier test spécifie les propriétés (modèle et variables) : il se lit
-  avant toute implémentation. Le second fige des vecteurs de référence,
-  utiles seulement si la reproductibilité entre versions fait partie du contrat.
-  Sans graine, le tirage change à chaque exécution : c'est voulu, et déclaré.
+  Pseudo-random choice from a list, stable with a fixed seed.
+  The first test specifies the properties (template and variables): it can be read
+  before any implementation. The second one freezes reference vectors, useful only
+  if reproducibility across versions is part of the contract.
+  Without a seed, the draw changes on each run: this is intended, and declared.
 
 tests:
-  - name: avec graine, chaque valeur vient de la liste et la même entrée donne la même sortie
+  - name: with a seed, each value comes from the list and the same input gives the same output
     given:
       files:
         masking.yml: &conf |
@@ -18,7 +18,7 @@ tests:
               mask:
                 randomChoice: [Mickael, Mathieu, Marcel]
               seed: { field: name }
-      stdin: &entrees |
+      stdin: &input |
         {"name":1}
         {"name":2}
         {"name":3}
@@ -29,23 +29,23 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        un: &prenom { regex: "Mickael|Mathieu|Marcel" }
-        deux: *prenom
-        trois: *prenom
+        one: &name { regex: "Mickael|Mathieu|Marcel" }
+        two: *name
+        three: *name
       stdout:
         template: |
-          {"name":"{{un}}"}
-          {"name":"{{deux}}"}
-          {"name":"{{trois}}"}
-          {"name":"{{deux}}"}
-          {"name":"{{un}}"}
-          {"name":"{{trois}}"}
+          {"name":"{{one}}"}
+          {"name":"{{two}}"}
+          {"name":"{{three}}"}
+          {"name":"{{two}}"}
+          {"name":"{{one}}"}
+          {"name":"{{three}}"}
 
-  - name: vecteurs de référence, graine 1
+  - name: reference vectors, seed 1
     given:
       files:
         masking.yml: *conf
-      stdin: *entrees
+      stdin: *input
     then:
       exit: 0
       stdout: |
@@ -56,7 +56,7 @@ tests:
         {"name":"Mickael"}
         {"name":"Mathieu"}
 
-  - name: --seed remplace la graine du fichier
+  - name: --seed overrides the seed of the file
     given:
       files:
         masking.yml: *conf
@@ -67,13 +67,13 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        nom: *prenom
-      stdout: { template: "{\"name\":\"{{nom}}\"}\n" }
+        name: *name
+      stdout: { template: "{\"name\":\"{{name}}\"}\n" }
 
-  - name: sans graine, la valeur vient de la liste mais change d'une exécution à l'autre
-    given: &sans_graine
+  - name: without a seed, the value comes from the list but changes from one run to the next
+    given: &no_seed
       uncontrolled:
-        random: "sans graine, l'imprévisibilité du masquage est voulue"
+        random: "without a seed, the unpredictability of the masking is intended"
       stdin: |
         {"name":"Toto"}
     when: [--mask, "name={randomChoice: [Mickael, Mathieu, Marcel]}"]
@@ -81,37 +81,37 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        nom: { regex: "Mickael|Mathieu|Marcel", varies: random }
-      stdout: { template: "{\"name\":\"{{nom}}\"}\n" }
+        name: { regex: "Mickael|Mathieu|Marcel", varies: random }
+      stdout: { template: "{\"name\":\"{{name}}\"}\n" }
 
-  - name: randomInt tire un entier entre ses bornes, à chaque répétition
-    given: *sans_graine
+  - name: randomInt draws an integer between its bounds, on each repetition
+    given: *no_seed
     when: [--repeat, "3", --mask, "name={randomInt: {min: 25, max: 35}}"]
     then:
       exit: 0
       stderr: ""
       vars:
-        n1: &entier { regex: "2[5-9]|3[0-5]", varies: random }
-        n2: *entier
-        n3: *entier
+        n1: &integer { regex: "2[5-9]|3[0-5]", varies: random }
+        n2: *integer
+        n3: *integer
       stdout:
         template: |
           {"name":{{n1}}}
           {"name":{{n2}}}
           {"name":{{n3}}}
 
-  - name: regex génère un texte qui respecte l'expression
-    given: *sans_graine
+  - name: regex generates a text that matches the expression
+    given: *no_seed
     when: [--mask, "name={regex: '[A-Z]oto([a-z]){3}'}"]
     then:
       exit: 0
       stderr: ""
       vars:
-        initiale: { regex: "[A-Z]", varies: random }
-        fin: { regex: "[a-z]{3}", varies: random }
-      stdout: { template: "{\"name\":\"{{initiale}}oto{{fin}}\"}\n" }
+        initial: { regex: "[A-Z]", varies: random }
+        end: { regex: "[a-z]{3}", varies: random }
+      stdout: { template: "{\"name\":\"{{initial}}oto{{end}}\"}\n" }
 
-  - name: hash donne toujours la même valeur pour la même entrée, sans graine
+  - name: hash always gives the same value for the same input, without a seed
     given:
       stdin: |
         {"name":"Toto"}
@@ -122,8 +122,8 @@ tests:
       exit: 0
       stderr: ""
       vars:
-        toto: *prenom
-        titi: *prenom
+        toto: *name
+        titi: *name
       stdout:
         template: |
           {"name":"{{toto}}"}

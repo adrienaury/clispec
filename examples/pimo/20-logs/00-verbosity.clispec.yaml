@@ -1,9 +1,9 @@
-name: Logs selon la verbosité
+name: Logs depending on verbosity
 description: |
-  Logs écrits sur stderr selon --verbosity, en texte ou en JSON. PIMO les
-  horodate et y écrit la durée du traitement : ces valeurs dépendent de l'horloge.
+  Logs written to stderr depending on --verbosity. PIMO timestamps them and writes
+  the duration of the processing: these values depend on the clock.
 tests:
-  - name: par défaut, rien sur stderr
+  - name: by default, nothing on stderr
     given:
       files:
         masking.yml: &conf |
@@ -11,44 +11,44 @@ tests:
           masking:
             - selector: { jsonpath: name }
               mask: { constant: Benjamin }
-      stdin: &entree |
+      stdin: &input |
         {"name":"Toto"}
     then:
       exit: 0
-      stdout: &sortie |
+      stdout: &output |
         {"name":"Benjamin"}
       stderr: ""
 
-  - name: -v info écrit le début, chaque masque et la fin
-    given: &avec_logs
+  - name: -v info logs the start, each mask and the end
+    given: &with_logs
       uncontrolled:
-        clock: PIMO horodate ses logs avec l'heure système, sans option pour la fixer
+        clock: PIMO timestamps its logs with the system time, and has no option to set it
       files: { masking.yml: *conf }
-      stdin: *entree
+      stdin: *input
     when: [-v, info]
     then:
       exit: 0
-      stdout: *sortie
+      stdout: *output
       vars:
-        h1: &heure { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
-        h2: *heure
-        h3: *heure
-        h4: *heure
-        duree: { regex: '"[0-9.]+µs"|[0-9.]+m?s', varies: clock }
+        h1: &time { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
+        h2: *time
+        h3: *time
+        h4: *time
+        duration: { regex: '"[0-9.]+µs"|[0-9.]+m?s', varies: clock }
         ns: { regex: '\d+', varies: clock }
       stderr:
         template: |
           {{h1}} INF Logger level set to info
           {{h2}} INF Start PIMO config=masking.yml dump-cache={} empty-input=false load-cache={} repeat=1 skipFieldOnError=false skipLineOnError=false
           {{h3}} INF Mask constant config=masking.yml context=stdin[1] input-line=1 output-line=1 path=..name
-          {{h4}} INF End PIMO config=masking.yml duration={{duree}} input-line=1 output-line=2 return=0 stats={"duration":{{ns}},"ignoredPaths":0,"skippedFields":0,"skippedLines":0}
+          {{h4}} INF End PIMO config=masking.yml duration={{duration}} input-line=1 output-line=2 return=0 stats={"duration":{{ns}},"ignoredPaths":0,"skippedFields":0,"skippedLines":0}
 
-  - name: --stats écrit les statistiques dans un fichier
-    given: *avec_logs
+  - name: --stats writes the statistics to a file
+    given: *with_logs
     when: [--stats, stats.json]
     then:
       exit: 0
-      stdout: *sortie
+      stdout: *output
       stderr: ""
       vars:
         ns: { regex: '\d+', varies: clock }

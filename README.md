@@ -151,8 +151,7 @@ then:
 
 `run` and `next` run a test at least twice when it has a variable without
 `varies`, to check this stability. The full design, including `distinct`, is in
-[schema-design.md](docs/schema-design.md#valeurs-que-la-spec-ne-peut-pas-écrire--modèles-et-variables)
-(in French).
+[schema-design.md](docs/schema-design.md#values-the-spec-cannot-write-templates-and-variables).
 
 ### Uncontrolled boundaries
 
@@ -178,7 +177,7 @@ CLI, and the spec requires an order.
 The boundaries are `random` and `clock`. The report counts these exceptions, and
 `--strict` (with `run` or `validate`) refuses them, except those accepted with
 `--allow random`
-([design, in French](docs/schema-design.md#frontières-non-contrôlées)).
+([design](docs/schema-design.md#uncontrolled-boundaries)).
 
 ### Reference vectors
 
@@ -236,10 +235,10 @@ clispec v0.4.0), or the one given in the `version` input. It works on Linux
 
 ## Skill for coding agents
 
-The repository is also a Claude Code plugin. Its `clispec` skill (written in
-French) teaches agents to write a spec, to review it, and to implement a CLI
-test-first from its specs (the `clispec next` loop), without ever changing the
-spec to make a test pass.
+The repository is also a Claude Code plugin. Its `clispec` skill teaches
+agents to write a spec, to review it, and to implement a CLI test-first from its
+specs (the `clispec next` loop), without ever changing the spec to make a test
+pass.
 
 ```
 /plugin install clispec --marketplace adrienaury/clispec
@@ -253,8 +252,6 @@ per workflow (`references/`). It follows the standard skill format (a `SKILL.md`
 with its front matter) and can also be used by other agents.
 
 ## Repository contents
-
-The documentation other than this README is in French.
 
 | Path | Contents |
 |---|---|

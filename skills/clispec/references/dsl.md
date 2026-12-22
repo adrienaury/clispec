@@ -1,99 +1,99 @@
-# Référence du DSL clispec
+# clispec DSL reference
 
-Format des fichiers `*.clispec.yaml`. Le JSON Schema officiel est
-`schema/clispec.schema.json` dans le dépôt clispec ; `clispec validate` l'applique.
+Format of `*.clispec.yaml` files. The official JSON Schema is
+`schema/clispec.schema.json` in the clispec repository; `clispec validate` applies
+it.
 
-## Les 20 mots-clés
+## The 20 keywords
 
-| Niveau | Mot-clé | Valeur |
+| Level | Keyword | Value |
 |---|---|---|
-| fichier | `name` | texte, obligatoire |
-| fichier | `description` | texte, facultatif |
-| fichier | `tests` | liste non vide de tests |
-| test | `name` | texte, obligatoire : le comportement décrit |
-| test | `given` | état initial (facultatif) |
-| test | `when` | liste de textes : les arguments (facultatif ; absent = aucun argument) |
-| test | `then` | attendus (facultatif) |
-| given | `stdin` | texte |
-| given | `files` | chemin relatif → contenu texte |
-| given | `env` | nom → valeur (texte, nombre ou booléen) |
-| given | `uncontrolled` | `random` ou `clock` → raison : frontière que le test ne contrôle pas |
-| then | `exit` | entier de 0 à 255 |
-| then | `stdout` | texte attendu, ou vide (à remplir) |
-| then | `stderr` | texte attendu, ou vide (à remplir) |
-| then | `files` | chemin relatif → texte attendu, ou vide (le fichier ne doit pas exister) |
-| valeur | `template` | `{ template: "…" }` : identique au modèle, aux variables `{{nom}}` près |
-| then | `vars` | nom → `{ regex: '…' }` : domaine de chaque variable des modèles |
-| variable | `regex` | domaine : expression qui correspond à la valeur entière (crate Rust `regex`, sans lookahead) |
-| variable | `varies` | `random`, `clock` ou une liste : la valeur dépend de ces frontières non contrôlées et peut changer d'une exécution à l'autre |
-| variable | `distinct` | `true` : valeur différente de toute autre variable `distinct` |
+| file | `name` | text, required |
+| file | `description` | text, optional |
+| file | `tests` | non-empty list of tests |
+| test | `name` | text, required: the behavior described |
+| test | `given` | initial state (optional) |
+| test | `when` | list of texts: the arguments (optional; if omitted, no arguments) |
+| test | `then` | expectations (optional) |
+| given | `stdin` | text |
+| given | `files` | relative path → text content |
+| given | `env` | name → value (text, number or boolean) |
+| given | `uncontrolled` | `random` or `clock` → reason: a boundary the test does not control |
+| then | `exit` | integer from 0 to 255 |
+| then | `stdout` | expected text, or empty (to fill) |
+| then | `stderr` | expected text, or empty (to fill) |
+| then | `files` | relative path → expected text, or empty (the file must not exist) |
+| value | `template` | `{ template: "…" }`: identical to the template, except for the `{{name}}` variables |
+| then | `vars` | name → `{ regex: '…' }`: domain of each variable of the templates |
+| variable | `regex` | domain: an expression that matches the whole value (Rust `regex` crate, no lookahead) |
+| variable | `varies` | `random`, `clock` or a list: the value depends on these uncontrolled boundaries and may change from one run to the next |
+| variable | `distinct` | `true`: a value different from that of any other `distinct` variable |
 
-Aucun autre mot-clé n'est accepté : une faute de frappe (`expect:` au lieu de
-`then:`) rend le fichier invalide.
+No other keyword is accepted: a typo (`expect:` instead of `then:`) makes the file
+invalid.
 
-## Règles de comparaison
+## Comparison rules
 
-- **Égalité exacte par défaut**, octet pour octet. C'est la forme à préférer :
-  elle dit précisément ce que le CLI doit produire.
-- **Retour à la ligne final** : `|` le garde, `|-` le retire, `""` vaut une
-  sortie vide. `stdout: "3\n"` et le bloc `|` contenant `3` sont équivalents.
-- **Non vérifié** : un canal absent de `then` n'est pas vérifié. Écris
-  `stderr: ""` pour exiger une sortie d'erreur vide.
-- **Pas de vérification partielle** : `contains` et `regex` ne sont pas des
-  attendus. Si la sortie fait partie du contrat, écris-la en entier ; sinon,
-  retire-la de `then`. Nomme une partie libre avec un modèle, par exemple
-  `vars: { version: { regex: '[0-9.]+' } }` et
-  `stdout: { template: "outil {{version}}\n" }`.
-- **Fichiers** : `then.files.<chemin>` vide (`null`) exige que le fichier
-  n'existe pas. Un fichier non cité n'est pas vérifié.
+- **Exact equality by default**, byte for byte. This is the form to prefer: it says
+  precisely what the CLI must produce.
+- **Final newline**: `|` keeps it, `|-` removes it, `""` is an empty output.
+  `stdout: "3\n"` and the `|` block containing `3` are equivalent.
+- **Unchecked**: a channel absent from `then` is not checked. Write `stderr: ""` to
+  require an empty standard error.
+- **No partial check**: `contains` and `regex` are not expectations. If the output
+  is part of the contract, write it in full; otherwise, remove it from `then`. Name
+  a free part with a template, for example `vars: { version: { regex: '[0-9.]+' } }`
+  and `stdout: { template: "tool {{version}}\n" }`.
+- **Files**: an empty `then.files.<path>` (`null`) requires that the file does not
+  exist. A file that is not mentioned is not checked.
 
 ## `when`
 
-- Un élément = un argument, transmis tel quel, **sans shell** : pas de pipe,
-  de redirection, de `$VAR` ni de glob.
-- Le nom du CLI n'y figure pas : il est donné à l'exécution (`--cli`).
-- **Tout élément est un texte** : un nombre s'écrit entre guillemets (`"3"`),
-  sinon la spec est invalide. De même `"true"`, `"null"`, `"1.0"`.
-- Une valeur qui contient `:`, `#`, `{`, `[`, `,` ou commence par `-` suivi
-  d'une espace se met entre guillemets : `[--mask, "name={constant: x}"]`.
+- One item = one argument, passed as is, **without a shell**: no pipe, redirection,
+  `$VAR` or glob.
+- The name of the CLI is not in it: it is given at run time (`--cli`).
+- **Every item is text**: a number is written in quotes (`"3"`), otherwise the spec
+  is invalid. The same goes for `"true"`, `"null"`, `"1.0"`.
+- A value that contains `:`, `#`, `{`, `[`, `,` or starts with `-` followed by a
+  space goes in quotes: `[--mask, "name={constant: x}"]`.
 
 ```yaml
 when: [--seed, "1", -c, masking.yml]
 when: [--format=json, input.txt]
-when: [--, -fichier-qui-commence-par-un-tiret]
+when: [--, -file-that-starts-with-a-dash]
 ```
 
-## Environnement d'exécution
+## Execution environment
 
-- Chaque test s'exécute dans un **répertoire temporaire vide**, qui est le
-  répertoire courant du CLI. `given.files` y crée les fichiers (les dossiers
-  intermédiaires sont créés).
-- **Rien n'est hérité de l'hôte** : le CLI reçoit exactement `given.env`, pas
-  même `PATH`, `HOME` ou `TMPDIR`. Si le CLI en a besoin (lancer un programme
-  par son nom, écrire dans un dossier temporaire), la spec les déclare : ce sont
-  des frontières comme les autres.
-  Seule exception, sous Windows : `SystemRoot` est transmis avec sa valeur de
-  l'hôte, sauf si `given.env` le déclare (socle sans lequel Node ne démarre pas).
-- Les chemins de `files` sont relatifs et restent dans le répertoire du test
-  (pas de chemin absolu, pas de `..`).
+- Each test runs in an **empty temporary directory**, which is the current
+  directory of the CLI. `given.files` creates the files there (intermediate
+  directories are created).
+- **Nothing is inherited from the host**: the CLI receives exactly `given.env`, not
+  even `PATH`, `HOME` or `TMPDIR`. If the CLI needs them (to run a program by name,
+  to write to a temporary directory), the spec declares them: they are boundaries
+  like any other.
+  The only exception, on Windows: `SystemRoot` is passed with its host value, unless
+  `given.env` declares it (a foundation without which Node does not start).
+- The paths in `files` are relative and stay inside the test directory (no absolute
+  path, no `..`).
 
 ## YAML
 
-- YAML 1.2 : seuls `true`/`false` sont des booléens (`name: yes` est un texte).
-- Une clé en double est une erreur.
-- Ancres pour partager un contenu entre tests : `masking.yml: &conf |` puis
+- YAML 1.2: only `true`/`false` are booleans (`name: yes` is text).
+- A duplicate key is an error.
+- Anchors to share content between tests: `masking.yml: &conf |` then
   `masking.yml: *conf`.
 
-## Modèles et variables
+## Templates and variables
 
-Pour une valeur que la spec ne peut pas écrire (tirage pseudo-aléatoire,
-identifiant généré), on écrit ses propriétés avec un modèle :
+For a value the spec cannot write (pseudo-random draw, generated identifier), its
+properties are written with a template:
 
 ```yaml
 then:
   vars:
-    toto: &prenom { regex: "Mickael|Mathieu|Marcel" }
-    titi: *prenom
+    toto: &name { regex: "Mickael|Mathieu|Marcel" }
+    titi: *name
   stdout:
     template: |
       {"name":"{{toto}}"}
@@ -105,61 +105,59 @@ then:
         {"key":"Toto","value":"{{toto}}"}
 ```
 
-- Le modèle porte sur la **sortie entière**, comparée à l'identique hors variables.
-- Dans un modèle, `{{identifiant}}` (lettres, chiffres, `_`) est **toujours** une
-  variable ; `{{ x }}`, `{{.Name}}` ou un `{{` seul restent du texte.
-- Chaque variable est **déclarée** dans `then.vars` avec un domaine `regex`,
-  qui porte sur la valeur entière, et **utilisée** : sinon la spec est invalide.
-- Une variable a **une seule valeur dans tout le test** (stdout, stderr,
-  fichiers). Deux variables différentes peuvent avoir la même valeur, sauf si
-  elles sont toutes deux `distinct: true`.
-- La valeur est **stable d'une exécution à l'autre**, sauf si la variable cite une
-  frontière non contrôlée (`varies`, ci-dessous). `run` et `next` exécutent au
-  moins deux fois un test qui a une variable stable.
-- Pas de variable partagée entre tests.
+- The template covers the **whole output**, compared exactly outside the variables.
+- In a template, `{{identifier}}` (letters, digits, `_`) is **always** a variable;
+  `{{ x }}`, `{{.Name}}` or a lone `{{` remain text.
+- Each variable is **declared** in `then.vars` with a `regex` domain, which applies
+  to the whole value, and **used**: otherwise the spec is invalid.
+- A variable has **a single value throughout the test** (stdout, stderr, files). Two
+  different variables may have the same value, unless they are both
+  `distinct: true`.
+- The value is **stable from one run to the next**, unless the variable references
+  an uncontrolled boundary (`varies`, below). `run` and `next` run a test at least
+  twice when it has a stable variable.
+- No variable is shared between tests.
 
-## Frontières non contrôlées
+## Uncontrolled boundaries
 
-Toute frontière est contrôlée par `given`, ou déclarée non contrôlée avec une
-raison :
+Every boundary is controlled by `given`, or declared uncontrolled with a reason:
 
 ```yaml
 given:
   uncontrolled:
-    random: "jeton de sécurité : une graine serait une faille"
+    random: "security token: a seed would be a flaw"
 then:
   vars:
-    jeton: { regex: "[A-Za-z0-9_-]{43}", varies: random }
-  stdout: { template: "{{jeton}}\n" }
+    token: { regex: "[A-Za-z0-9_-]{43}", varies: random }
+  stdout: { template: "{{token}}\n" }
 ```
 
-- Deux frontières seulement : `random` et `clock`. La raison est obligatoire.
-- `varies` cite une frontière déclarée, ou plusieurs : `varies: [clock, random]`.
-  Une frontière citée sans être déclarée, ou déclarée sans servir, rend la spec
-  invalide. `varies: true` n'existe pas.
-- Une frontière vient de l'extérieur. Un ordre de lignes qui change d'une
-  exécution à l'autre est un défaut du CLI : exige un ordre précis, ne déclare
-  pas `random`.
-- `run` et `validate` comptent ces dérogations ; `--strict` les refuse, sauf
-  celles admises par `--allow <frontière>`.
+- Only two boundaries: `random` and `clock`. The reason is mandatory.
+- `varies` references a declared boundary, or several: `varies: [clock, random]`. A
+  boundary that is referenced but not declared, or declared but not used, makes the
+  spec invalid. `varies: true` does not exist.
+- A boundary comes from outside. An order of lines that changes from one run to the
+  next is a defect of the CLI: require a precise order, do not declare `random`.
+- `run` and `validate` count these exceptions; `--strict` refuses them, except those
+  accepted with `--allow <boundary>`.
 
-## Attendus « à remplir » : vecteurs de référence
+## Expectations "to fill": reference vectors
 
-`stdout:` ou `stderr:` sans valeur (ou `~`) signifie « valeur à remplir ».
-`clispec run` signale le test comme « à remplir » sans le faire échouer, et
-`clispec fill` y écrit la sortie obtenue (après l'avoir vérifiée stable sur
-plusieurs exécutions). C'est réservé aux **vecteurs de référence** : les
-valeurs exactes d'un générateur à graine fixée, quand la reproductibilité entre
-versions fait partie du contrat. Ils vont dans un test séparé, à côté du test à
-modèle qui spécifie le comportement. Un modèle n'est jamais « à remplir ».
+`stdout:` or `stderr:` without a value (or `~`) means "value to fill".
+`clispec run` reports the test as "to fill" without making it fail, and
+`clispec fill` writes the actual output there (after checking that it is stable over
+several runs). This is reserved for **reference vectors**: the exact values of a
+generator with a fixed seed, when reproducibility across versions is part of the
+contract. They go in a separate test, next to the template test that specifies the
+behavior. A template is never "to fill".
 
-## Exemple complet
+## Complete example
 
 ```yaml
-name: Masque constant
-description: Le masque le plus simple, sans aléatoire.
+name: Constant mask
+description: The simplest mask, without randomness.
 tests:
-  - name: remplace la valeur par une constante
+  - name: replaces the value with a constant
     given:
       files:
         masking.yml: |
@@ -175,12 +173,12 @@ tests:
         {"name":"Benjamin"}
       stderr: ""
 
-  - name: un fichier de masquage absent est une erreur
-    when: [-c, absent.yml]
+  - name: a missing masking file is an error
+    when: [-c, missing.yml]
     then:
       exit: 1
       stdout: ""
-      stderr: "absent.yml : fichier introuvable\n"
+      stderr: "missing.yml: file not found\n"
       files:
-        absent.yml:
+        missing.yml:
 ```

@@ -1,9 +1,9 @@
-name: Lancement de base
+name: Basic launch
 description: |
-  Premiers comportements à implémenter : aide, option inconnue, configuration
-  absente, choix du fichier de configuration.
+  First behaviors to implement: help, unknown option, missing configuration,
+  choice of the configuration file.
 tests:
-  - name: --help affiche l'aide
+  - name: --help shows the help
     when: [--help]
     then:
       exit: 0
@@ -57,26 +57,26 @@ tests:
         Use "pimo [command] --help" for more information about a command.
       stderr: ""
 
-  - name: une option inconnue est refusée
+  - name: an unknown option is refused
     when: [-unknown]
     then:
       exit: 1
       stdout: ""
 
-  - name: sans masking.yml, une erreur nomme le fichier attendu
-    given: &horloge
+  - name: without masking.yml, an error names the expected file
+    given:
       uncontrolled:
-        clock: PIMO horodate ses logs avec l'heure système, sans option pour la fixer
+        clock: PIMO timestamps its logs with the system time, and has no option to set it
     then:
       exit: 1
       stdout: ""
       vars:
-        heure: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
+        time: { regex: '\d{1,2}:\d{2}[AP]M', varies: clock }
       stderr:
         template: |
-          {{heure}} ERR Cannot load pipeline definition from file error="open masking.yml: no such file or directory" config=masking.yml
+          {{time}} ERR Cannot load pipeline definition from file error="open masking.yml: no such file or directory" config=masking.yml
 
-  - name: sans masque, les lignes sont recopiées
+  - name: without masks, lines are copied
     given:
       files:
         masking.yml: |
@@ -90,7 +90,7 @@ tests:
         {"name":"Toto","age":38}
       stderr: ""
 
-  - name: une entrée vide donne une sortie vide
+  - name: an empty input gives an empty output
     given:
       files:
         masking.yml: |
@@ -101,7 +101,7 @@ tests:
       stdout: ""
       stderr: ""
 
-  - name: --config choisit un autre fichier que masking.yml
+  - name: --config selects a file other than masking.yml
     given:
       files:
         masking.yml: |
@@ -109,21 +109,21 @@ tests:
           masking:
             - selector: { jsonpath: name }
               mask: { constant: Benjamin }
-        autre.yml: |
+        other.yml: |
           version: "1"
           masking:
             - selector: { jsonpath: name }
               mask: { constant: Dorothy }
       stdin: |
         {"name":"Toto"}
-    when: [--config, autre.yml]
+    when: [--config, other.yml]
     then:
       exit: 0
       stdout: |
         {"name":"Dorothy"}
       stderr: ""
 
-  - name: --mask définit les masques sans fichier de configuration
+  - name: --mask defines masks without a configuration file
     given:
       stdin: |
         {"value1":""}
@@ -134,7 +134,7 @@ tests:
         {"value1":"a","value2":"ba"}
       stderr: ""
 
-  - name: --empty-input et --repeat génèrent des lignes sans entrée
+  - name: --empty-input and --repeat generate lines without input
     when: [--empty-input, --repeat, "3", --mask, "name={add: Dorothy}"]
     then:
       exit: 0
