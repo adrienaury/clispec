@@ -200,7 +200,10 @@ Règles :
    Une variable non déclarée, ou déclarée mais jamais utilisée, rend la spec
    invalide. Le domaine porte sur la valeur entière (il est ancré). Une
    variable sans domaine laisserait passer un CLI qui écrit n'importe quoi :
-   le domaine est ce qui guide l'implémenteur. Les ancres YAML évitent de le
+   le domaine est ce qui guide l'implémenteur. **Une variable ne couvre que ce
+   qui est libre ; tout le reste s'écrit dans le modèle.** Un domaine `.*` qui
+   entoure un texte attendu est un `contains` déguisé : il cache ce que le CLI
+   écrit autour. Les ancres YAML évitent de le
    répéter.
 4. **Une variable a une seule valeur dans tout le test**, dans toutes les
    sorties où elle apparaît. Deux variables différentes peuvent avoir la même

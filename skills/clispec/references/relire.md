@@ -16,7 +16,8 @@ ces erreurs passent en premier dans le rapport.
 ## 2. Ce qu'il faut chercher
 
 **Ambiguïtés** (un même texte de spec admet plusieurs implémentations) :
-- `template` au domaine trop large (`.+`) là où la sortie complète est prévisible ;
+- `template` au domaine trop large (`.+`), ou variable qui couvre un texte fixe,
+  là où la sortie est prévisible ;
 - frontière déclarée (`uncontrolled`) pour cacher un défaut du CLI, comme un ordre
   de lignes instable : la spec doit exiger un ordre ;
 - canal absent de `then` alors qu'il compte : un succès sans `stderr: ""`, une

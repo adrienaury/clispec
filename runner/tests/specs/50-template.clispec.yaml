@@ -255,13 +255,10 @@ tests:
     when: [validate, a.clispec.yaml]
     then:
       exit: 1
-      vars:
-        message: { regex: ".*regex.*" }
-      stderr:
-        template: |
-          ✗ a.clispec.yaml
-              /tests/0/then/vars/p : {{message}}
-          1 fichier(s) invalide(s) sur 1
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/then/vars/p : "regex" is a required property
+        1 fichier(s) invalide(s) sur 1
 
   - name: fill ne touche pas aux modèles
     given:

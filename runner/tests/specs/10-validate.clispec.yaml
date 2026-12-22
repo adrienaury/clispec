@@ -26,13 +26,10 @@ tests:
     then:
       exit: 1
       stdout: ""
-      vars:
-        message: { regex: ".*'expect'.*" }
-      stderr:
-        template: |
-          ✗ a.clispec.yaml
-              /tests/0 : {{message}}
-          1 fichier(s) invalide(s) sur 1
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0 : Additional properties are not allowed ('expect' was unexpected)
+        1 fichier(s) invalide(s) sur 1
 
   - name: les fichiers sont cherchés dans les sous-dossiers, sauf les dossiers cachés
     given:
@@ -63,13 +60,18 @@ tests:
     then:
       exit: 1
       stdout: ""
-      vars:
-        details: { regex: '(?s).+' }
-      stderr:
-        template: |
-          ✗ a.clispec.yaml
-              YAML invalide : {{details}}
-          1 fichier(s) invalide(s) sur 1
+      stderr: |
+        ✗ a.clispec.yaml
+            YAML invalide : error: line 2 column 1: duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable
+         --> <input>:2:1
+          |
+        1 | name: a
+        2 | name: b
+          | ^ duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable
+        3 | tests:
+        4 |   - name: t
+          |
+        1 fichier(s) invalide(s) sur 1
 
   - name: regex n'est pas un attendu, l'erreur montre le modèle équivalent
     given:

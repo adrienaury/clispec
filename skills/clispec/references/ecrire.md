@@ -80,6 +80,8 @@ l'identique, c'est recopier une implémentation, pas la spécifier. Écris
 d'abord ses **propriétés** avec un `template` et ses `vars` (voir
 [dsl.md](dsl.md#modèles-et-variables)) :
 
+- une variable **ne couvre que ce qui est libre** (l'heure, la durée, la valeur
+  tirée) ; tout le reste s'écrit dans le modèle, même une longue ligne de log ;
 - un **domaine** précis pour chaque variable (la liste des valeurs possibles,
   le format d'un UUID…) : c'est ce qui guide l'implémenteur ;
 - la **même variable** partout où la même valeur doit réapparaître, y compris

@@ -21,9 +21,7 @@ tests:
     when: [--help]
     then:
       exit: 0
-      vars:
-        details: { regex: '(?s).*' }
-      stdout: { template: "Usage: wcl{{details}}" }
+      stdout: "Usage: wcl [-l] [-w] [-c] [FICHIER]\n"
       stderr: ""
 
   - name: une option inconnue est refusée

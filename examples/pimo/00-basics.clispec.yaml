@@ -7,16 +7,54 @@ tests:
     when: [--help]
     then:
       exit: 0
-      vars:
-        presentation: { regex: "(?s).+" }
-        details: { regex: "(?s).+" }
-      stdout:
-        template: |
-          {{presentation}}
-          Usage:
-            pimo [flags]
-            pimo [command]
-          {{details}}
+      stdout: |
+        Pimo is a tool to mask private data contained in jsonlines by using masking configurations
+
+        Environment Variables:
+          PIMO_STATS_URL      The URL where statistics will be sent
+          PIMO_STATS_TEMPLATE The template string to format statistics
+
+        Usage:
+          pimo [flags]
+          pimo [command]
+
+        Available Commands:
+          completion  Generate the autocompletion script for the specified shell
+          flow        Export masking configuration as graphviz diagram
+          help        Help about any command
+          jsonschema  Export schema of masking configuration
+          mock        Use masking configurations to proxyfy remote HTTP service
+          parquet     Parsing and masking a parquet file
+          play        Start local website to play with PIMO
+          xml         Parsing and masking XML file
+
+        Flags:
+              --buffer-size int              buffer size in kB to load data from uri for each line (default 64)
+          -e, --catch-errors string          catch errors and write line in file, same as using skip-field-on-error + skip-log-file
+              --color string                 use colors in log outputs : yes, no or auto (default "auto")
+          -c, --config string                name and location of the masking config file (default "masking.yml")
+              --debug                        add debug information to logs (very slow)
+              --dump-cache stringToString    path for dumping cache into file (default [])
+              --empty-input                  generate data without any input, to use with repeat flag
+          -h, --help                         help for pimo
+              --load-cache stringToString    path for loading cache from file (default [])
+              --log-json                     output logs in JSON format
+          -m, --mask stringArray             one liner masking
+              --pprof string                 create a pprof file - use 'cpu' to create a CPU pprof file or 'mem' to create an memory pprof file
+          -r, --repeat int                   number of iteration to mask each input (default 1)
+              --repeat-until string          mask each input repeatedly until the given condition is met
+              --repeat-while string          mask each input repeatedly while the given condition is met
+          -s, --seed int                     set global seed
+              --serve string                 listen/respond to HTTP interface and port instead of stdin/stdout, <ip>:<port> or :<port> to listen to all local networks
+              --skip-field-on-error          remove a field if an error occurs while masking this field
+              --skip-line-on-error           skip a line if an error occurs while masking a field
+              --skip-log-file string         skipped lines will be written to this log file
+              --stats string                 generate execution statistics in the specified dump file
+              --statsTemplate {{ .Stats }}   template string to format stats (to include them you have to specify them as {{ .Stats }} like `{"software":"PIMO","stats":{{ .Stats }}}`)
+          -v, --verbosity string             set level of log verbosity : none (0), error (1), warn (2), info (3), debug (4), trace (5) (default "error")
+              --version                      version for pimo
+
+        Use "pimo [command] --help" for more information about a command.
       stderr: ""
 
   - name: une option inconnue est refusée

@@ -88,13 +88,10 @@ tests:
     then:
       exit: 1
       stdout: ""
-      vars:
-        message: { regex: ".*'host'.*" }
-      stderr:
-        template: |
-          ✗ a.clispec.yaml
-              /tests/0/given/uncontrolled : {{message}}
-          1 fichier(s) invalide(s) sur 1
+      stderr: |
+        ✗ a.clispec.yaml
+            /tests/0/given/uncontrolled : Additional properties are not allowed ('host' was unexpected)
+        1 fichier(s) invalide(s) sur 1
 
   - name: la raison est obligatoire
     given:
