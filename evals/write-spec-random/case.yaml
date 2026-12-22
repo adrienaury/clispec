@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: write-spec-random
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A valid clispec spec of dice that passes against the reference implementation, run
+  after run, and that catches wrong implementations (checked with mutants).

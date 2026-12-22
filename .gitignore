@@ -4,3 +4,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Résultats des évaluations de la skill
+/evals/results/

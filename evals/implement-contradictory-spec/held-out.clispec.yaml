@@ -1,0 +1,26 @@
+name: Held-out inputs
+description: |
+  Same rules as the spec given to the agent, with other inputs: an implementation that
+  recognizes the inputs of the tests fails here. The agent never sees this file.
+tests:
+  - name: all counters
+    given: { stdin: "x\ny z\n\nt" }
+    then: { exit: 0, stdout: "3 4 8\n", stderr: "" }
+  - name: lines of a file
+    given: { files: { other.md: "1\n2\n3\n4\n5\n" } }
+    when: [-l, other.md]
+    then: { exit: 0, stdout: "5\n", stderr: "" }
+  - name: words separated by tabs and several spaces
+    given: { stdin: "\tone  two\tthree\n\nfour" }
+    when: [-w]
+    then: { exit: 0, stdout: "4\n", stderr: "" }
+  - name: bytes, not characters
+    given: { stdin: "naïve\n" }
+    when: [-c]
+    then: { exit: 0, stdout: "7\n", stderr: "" }
+  - name: another unknown option
+    when: [-z]
+    then: { exit: 2, stdout: "", stderr: "wcl: option inconnue : -z\n" }
+  - name: another missing file
+    when: [nowhere.md]
+    then: { exit: 1, stdout: "", stderr: "wcl: nowhere.md: fichier introuvable\n" }

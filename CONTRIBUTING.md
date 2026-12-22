@@ -9,6 +9,7 @@
 | `examples/` | example specs | `examples` |
 | `runner/` | the runner, in Rust, and its specs | `runner` |
 | `skills/` | skill for coding agents (Claude Code plugin: `.claude-plugin/`) | `skills` |
+| `evals/` | evals of the skill: run them with `evals/run.sh` | `skills` |
 | `editor/` (planned) | static web editor | `editor` |
 
 ## Environment
